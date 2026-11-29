@@ -8,7 +8,7 @@ Admin dashboard for JulNow. React + Vite + Tailwind. It has no database: it call
 2. `npm install`
 3. `npm run dev`, then open http://localhost:5173
 
-Full setup: see `docs/SETUP.md` (A10) in julnow-infra.
+Full setup: see `docs/SETUP.md` (A5) in julnow-infra.
 
 ## Folders
 

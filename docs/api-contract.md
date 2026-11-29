@@ -53,9 +53,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/users | T37 | P1 | done | not started |
 | GET /api/admin/users/stats | T37 | P1 | done | not started |
 | PATCH /api/admin/users/{id}/status | T37 | P1 | done | not started |
-| GET /api/admin/listings | T38 | P1 | todo | not started |
-| GET /api/admin/listings/{id} | T38 | P1 | todo | not started |
-| POST /api/admin/listings/{id}/moderation | T38 | P1 | todo | not started |
+| GET /api/admin/listings | T38 | P1 | done | not started |
+| GET /api/admin/listings/{id} | T38 | P1 | done | not started |
+| POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |

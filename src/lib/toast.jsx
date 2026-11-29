@@ -8,7 +8,7 @@ const ToastContext = createContext(null)
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null)
 
-  const showToast = useCallback((message) => setToast({ id: Date.now(), message }), [])
+  const showToast = useCallback((message, tone = 'success') => setToast({ id: Date.now(), message, tone }), [])
   const closeToast = useCallback(() => setToast(null), [])
 
   useEffect(() => {
@@ -20,12 +20,13 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      {toast && <Toast key={toast.id} message={toast.message} onClose={closeToast} />}
+      {toast && <Toast key={toast.id} message={toast.message} tone={toast.tone} onClose={closeToast} />}
     </ToastContext.Provider>
   )
 }
 
 // useToast() gives a function: const showToast = useToast(); showToast(t('users.toast.suspended', { name }))
+// A second argument "danger" shows it as an error.
 // The hook lives next to its provider on purpose
 // eslint-disable-next-line react-refresh/only-export-components
 export function useToast() {

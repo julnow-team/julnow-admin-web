@@ -1,17 +1,20 @@
 import Card from '../../components/Card'
+import Button from '../../components/Button'
 import Pagination from '../../components/Pagination'
+import RowActions from '../../components/RowActions'
 import SearchField from '../../components/SearchField'
 import SegmentedControl from '../../components/SegmentedControl'
 import Select from '../../components/Select'
 import Table from '../../components/Table'
 import { formatDate, formatNumber } from '../../lib/format'
 import { useI18n } from '../../lib/i18n'
+import { actionName, actionsFor } from './listingActions'
 import { CategoryTag, FlagBadges, ListingCell, OwnerCell, PriceCell, StatusBadge } from './ListingCells'
 import { CATEGORIES, FLAGGED, SORTS, STATUSES } from './useListingFilters'
 
 export const PAGE_SIZE = 10
 
-export default function ListingsTable({ listings, stats, filters, search, onSearch, onFilter, onPage, onReset }) {
+export default function ListingsTable({ listings, stats, filters, search, onSearch, onFilter, onPage, onReset, onView, onAction }) {
   const { t } = useI18n()
 
   // The tab counts are for all listings, they do not follow the other filters
@@ -28,6 +31,17 @@ export default function ListingsTable({ listings, stats, filters, search, onSear
     ...CATEGORIES.map((category) => ({ value: category, label: t(`listings.category.${category}`) })),
   ]
 
+  // View details first, then the actions that fit the status
+  function rowItems(listing) {
+    return [
+      { label: t('listings.viewDetails'), onClick: () => onView(listing.id) },
+      ...actionsFor(listing.status).map((action) => ({
+        label: t(`listings.do.${actionName(listing.status, action)}`),
+        onClick: () => onAction(listing, action),
+      })),
+    ]
+  }
+
   const columns = [
     { key: 'listing', header: t('listings.col.listing'), render: (listing) => <ListingCell listing={listing} /> },
     { key: 'category', header: t('listings.col.category'), width: 120, render: (listing) => <CategoryTag listing={listing} /> },
@@ -40,6 +54,21 @@ export default function ListingsTable({ listings, stats, filters, search, onSear
       header: t('listings.col.updated'),
       width: 120,
       render: (listing) => <span className="whitespace-nowrap">{formatDate(listing.updatedAt)}</span>,
+    },
+    {
+      key: 'actions',
+      header: t('listings.col.actions'),
+      hideHeader: true,
+      align: 'right',
+      width: 150,
+      render: (listing) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="link" size="sm" onClick={() => onView(listing.id)}>
+            {t(listing.status === 'PENDING_REVIEW' ? 'listings.review' : 'listings.view')}
+          </Button>
+          <RowActions label={t('listings.rowActionsFor', { code: listing.code })} items={rowItems(listing)} />
+        </div>
+      ),
     },
   ]
 

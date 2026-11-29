@@ -10,7 +10,7 @@ const TONES = {
 export default function Tag({ tone = 'neutral', children }) {
   return (
     <span
-      className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs leading-4 font-medium tracking-[0.01em] whitespace-nowrap ${TONES[tone]}`}
+      className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs leading-4 tracking-[0.01em] whitespace-nowrap ${TONES[tone]}`}
     >
       {children}
     </span>

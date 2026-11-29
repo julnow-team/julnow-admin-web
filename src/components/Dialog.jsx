@@ -17,7 +17,7 @@ export default function Dialog({ open, onClose, title, children, actions }) {
     >
       {open && (
         <div className="flex flex-col gap-2 px-6 pt-6 pb-5">
-          <h2 id={titleId} className="text-base font-semibold text-ink">
+          <h2 id={titleId} className="text-base text-ink">
             {title}
           </h2>
           <div id={bodyId} className="text-sm text-ink-soft">

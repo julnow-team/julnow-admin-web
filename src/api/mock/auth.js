@@ -1,5 +1,6 @@
 import { ApiError } from '../client'
 import { wait } from './wait'
+import photo from '../../assets/avatars/user-1.svg'
 
 // Test accounts, the same password for all of them (see docs/TEAM-GUIDE.md):
 //   admin@julnow.com    works, the code is 123456
@@ -16,7 +17,7 @@ const EXPIRES_IN = 300
 const RESEND_AFTER = 60
 const MAX_TRIES = 5
 
-const ADMIN = { fullName: 'Pon Somnang', roleName: 'Super admin' }
+const ADMIN = { fullName: 'Pon Somnang', roleName: 'Super admin', avatarUrl: photo }
 
 // What the server would remember for each mfaToken
 const sessions = new Map()

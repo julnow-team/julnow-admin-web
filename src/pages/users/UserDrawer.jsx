@@ -44,9 +44,9 @@ export default function UserDrawer({ user, onClose, onStatus }) {
       {user && (
         <>
           <div className="mb-4 flex items-center gap-3">
-            <Avatar name={user.fullName} size={48} />
+            <Avatar src={user.avatarUrl} size={48} />
             <div className="min-w-0">
-              <p className="text-sm font-semibold break-words text-ink">{user.email}</p>
+              <p className="text-sm break-words text-ink">{user.email}</p>
               <p className="text-caption text-muted">{t(`users.role.${user.role}`)}</p>
             </div>
           </div>
@@ -62,9 +62,9 @@ export default function UserDrawer({ user, onClose, onStatus }) {
             <Row label={t('users.col.billing')}>
               <BillingBadge billing={user.billing} hasPlan={user.plan !== null} />
             </Row>
-            <Row label={t('users.col.joined')}>{formatDate(user.createdAt, t)}</Row>
+            <Row label={t('users.col.joined')}>{formatDate(user.createdAt)}</Row>
             <Row label={t('users.detail.lastLogin')}>
-              {user.lastLoginAt ? formatDate(user.lastLoginAt, t) : t('users.detail.never')}
+              {user.lastLoginAt ? formatDate(user.lastLoginAt) : t('users.detail.never')}
             </Row>
           </dl>
         </>

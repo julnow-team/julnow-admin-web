@@ -16,7 +16,7 @@ function CheckRow({ label, result, tone }) {
     <div className="flex items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2">
       <span className={`size-2 shrink-0 rounded-full ${tone.dot}`} />
       <span className="flex-1 text-sm text-ink">{label}</span>
-      <span className={`text-sm font-semibold ${tone.result}`}>{result}</span>
+      <span className={`text-sm ${tone.result}`}>{result}</span>
     </div>
   )
 }

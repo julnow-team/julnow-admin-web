@@ -34,7 +34,7 @@ export default function SegmentedControl({ value, onChange, options, label, clas
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className={`min-h-7 cursor-pointer rounded-sm px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'bg-segment-active font-semibold text-ink shadow-card' : 'text-ink-soft hover:text-ink'}`}
+            className={`min-h-7 cursor-pointer rounded-sm px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-primary ${selected ? 'bg-segment-active text-ink shadow-card' : 'text-ink-soft hover:text-ink'}`}
           >
             {option.label}
           </button>

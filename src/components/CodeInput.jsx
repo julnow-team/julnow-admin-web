@@ -15,7 +15,7 @@ export default function CodeInput({ value, onChange, invalid, readOnly, length =
         return (
           <div
             key={index}
-            className={`grid h-13 min-w-0 flex-1 place-items-center rounded-md border bg-surface text-xl font-semibold text-ink ${border}`}
+            className={`grid h-13 min-w-0 flex-1 place-items-center rounded-md border bg-surface text-xl text-ink ${border}`}
           >
             {value[index]}
           </div>

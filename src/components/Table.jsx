@@ -136,7 +136,7 @@ export default function Table({ columns, rows, rowKey = 'id', loading = false, e
               <th
                 key={column.key}
                 scope="col"
-                className={`py-3 text-xs font-medium tracking-[0.01em] text-muted ${column.align === 'right' ? 'text-right' : 'text-left'} ${cellSpace(index, last)}`}
+                className={`py-3 text-xs tracking-[0.01em] text-muted ${column.align === 'right' ? 'text-right' : 'text-left'} ${cellSpace(index, last)}`}
               >
                 {column.hideHeader ? <span className="sr-only">{column.header}</span> : column.header}
               </th>

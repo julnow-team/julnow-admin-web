@@ -30,7 +30,7 @@ export default function Button({
   children,
   ...rest
 }) {
-  const classes = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-sm leading-5 font-semibold whitespace-nowrap disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${loading ? 'opacity-85' : ''} ${className}`
+  const classes = `inline-flex cursor-pointer items-center justify-center gap-2 rounded-md text-button whitespace-nowrap disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${loading ? 'opacity-85' : ''} ${className}`
   const content = (
     <>
       {loading ? <Loader2 size={16} className="animate-spin" /> : Icon && <Icon size={16} />}

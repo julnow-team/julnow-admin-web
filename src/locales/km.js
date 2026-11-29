@@ -1,5 +1,5 @@
 export default {
-  'app.badge': 'អ្នកគ្រប់គ្រង',
+  'app.badge': 'Admin',
 
   'nav.main': 'ចម្បង',
   'nav.system': 'ប្រព័ន្ធ',
@@ -67,8 +67,10 @@ export default {
 
   'pagination.label': 'ទំព័រ',
   'pagination.summary': 'បង្ហាញ {from}–{to} នៃ {total} {label}',
+  'pagination.first': 'ទំព័រដំបូង',
   'pagination.previous': 'ទំព័រមុន',
   'pagination.next': 'ទំព័របន្ទាប់',
+  'pagination.last': 'ទំព័រចុងក្រោយ',
   'pagination.page': 'ទំព័រ {page}',
 
   'placeholder.body': 'ទំព័រនេះនឹងបង្កើតក្នុង {task}។',
@@ -76,7 +78,7 @@ export default {
 
   'login.title': 'ចូល JulNow Admin',
   'login.subtitle': 'បញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់។',
-  'login.email': 'អ៊ីមែល',
+  'login.email': 'Email',
   'login.password': 'ពាក្យសម្ងាត់',
   'login.submit': 'ចូល',
   'login.error.invalid': 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។',
@@ -90,8 +92,8 @@ export default {
   'mfa.verify': 'ផ្ទៀងផ្ទាត់',
   'mfa.resend': 'ផ្ញើកូដម្តងទៀត',
   'mfa.back': 'ត្រឡប់ទៅចូល',
-  'mfa.subtitle': 'បញ្ចូលកូដ 6 ខ្ទង់។',
-  'mfa.method': 'ផ្ទៀងផ្ទាត់តាមអ៊ីមែល',
+  'mfa.subtitle': 'បញ្ចូលកូដ 6 ខ្ទង់ ដើម្បីចូល JulNow។',
+  'mfa.method': 'ផ្ទៀងផ្ទាត់តាម Email',
   'mfa.sentTo': 'បានផ្ញើកូដទៅ {email}',
   'mfa.expiresIn': 'ផុតកំណត់ក្នុង {time}',
   'mfa.expired': 'កូដផុតកំណត់',
@@ -127,7 +129,7 @@ export default {
   'overview.range.90d': '90 ថ្ងៃចុងក្រោយ',
   'overview.export': 'ទាញយករបាយការណ៍',
   'overview.exportSoon': 'មិនទាន់មាន',
-  'overview.viewAll': 'មើលទាំងអស់ →',
+  'overview.viewAll': 'មើលទាំងអស់',
 
   'overview.subscriptionHealth': 'សុខភាពនៃការជាវ',
   'overview.plan.PRO': 'Pro',
@@ -171,7 +173,7 @@ export default {
   'overview.reason.REPORTED': 'ត្រូវបានរាយការណ៍ដោយអ្នកជួល',
 
   'overview.recentActivity': 'សកម្មភាពថ្មីៗ',
-  'overview.viewAuditLog': 'មើលកំណត់ហេតុ →',
+  'overview.viewAuditLog': 'មើលកំណត់ហេតុ',
   'overview.activity.BOOKING_CREATED': '{actor} បានកក់ {listing} · #{code}',
   'overview.activity.LISTING_AUTO_PUBLISHED': '{listing} បង្ហោះស្វ័យប្រវត្តិ',
   'overview.activity.PAYMENT_FAILED': 'បង់ប្រាក់មិនបាន — {actor} (នៅសល់ {days} ថ្ងៃ)',
@@ -179,8 +181,6 @@ export default {
   'overview.activity.PLAN_UPGRADED': '{actor} បានដំឡើងទៅ {plan}',
   'overview.activity.SUBSCRIPTION_RENEWED': '{actor} បានបន្ត {plan} · ${amount}/ខែ',
   'overview.activity.LISTING_REPORTED': '{listing} មានអ្នកជួលរាយការណ៍',
-
-  'date.format': '{day} {month} {year}',
 
   'users.title': 'អ្នកប្រើ',
   'users.subtitle': 'ម្ចាស់ អ្នកជួល និងអ្នកគ្រប់គ្រង។',
@@ -203,7 +203,7 @@ export default {
   'users.tab.all': 'ទាំងអស់',
   'users.tab.OWNER': 'ម្ចាស់',
   'users.tab.TENANT': 'អ្នកជួល',
-  'users.tab.ADMIN': 'អ្នកគ្រប់គ្រង',
+  'users.tab.ADMIN': 'Admin',
   'users.search': 'ស្វែងរកតាមឈ្មោះ ឬអ៊ីមែល…',
   'users.searchLabel': 'ស្វែងរកអ្នកប្រើ',
   'users.filter.all': 'ទាំងអស់',
@@ -224,18 +224,18 @@ export default {
 
   'users.role.OWNER': 'ម្ចាស់',
   'users.role.TENANT': 'អ្នកជួល',
-  'users.role.ADMIN': 'អ្នកគ្រប់គ្រង',
+  'users.role.ADMIN': 'Admin',
   'users.status.ACTIVE': 'សកម្ម',
   'users.status.SUSPENDED': 'បានផ្អាក',
   'users.trust.VERIFIED': 'បានផ្ទៀងផ្ទាត់',
   'users.trust.FLAGGED': 'មានការរាយការណ៍',
   'users.trust.UNVERIFIED': 'មិនទាន់ផ្ទៀងផ្ទាត់',
 
-  'users.planName.TRIAL': 'សាកល្បង',
+  'users.planName.TRIAL': 'Trial',
   'users.planName.STARTER': 'Starter',
   'users.planName.PRO': 'Pro',
   'users.planName.NONE': 'គ្មានគម្រោង',
-  'users.planStatus.TRIALING': 'សាកល្បង',
+  'users.planStatus.TRIALING': 'Trial',
   'users.planStatus.ACTIVE': 'សកម្ម',
   'users.planStatus.PAST_DUE': 'យឺតបង់ប្រាក់',
   'users.planStatus.CANCELLED': 'បានលុបចោល',
@@ -265,7 +265,7 @@ export default {
   'users.reactivateTitle': 'បើកគណនី {name} វិញ?',
   'users.reactivateMessage': 'អ្នកប្រើនេះអាចចូលបានវិញ។',
   'users.error.reasonRequired': 'សូមសរសេរមូលហេតុ។',
-  'users.error.forbidden': 'ផ្អាកអ្នកគ្រប់គ្រងមិនបាន។',
+  'users.error.forbidden': 'ផ្អាក Admin មិនបាន។',
   'users.error.notFound': 'រកមិនឃើញអ្នកប្រើនេះ។',
   'users.detail.phone': 'ទូរស័ព្ទ',
   'users.detail.lastLogin': 'ចូលចុងក្រោយ',

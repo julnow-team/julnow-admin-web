@@ -201,8 +201,8 @@ The web shows "2 min ago" from `at`.
 
 ## Current admin and sidebar counts
 
-`GET /api/admin/me` returns `{ "fullName": "Pon Somnang", "roleName": "Super admin" }`
-(`users.full_name` and `admin_roles.name`). When `admin_role_code` is null the backend sends `"roleName": "Admin"`.
+`GET /api/admin/me` returns `{ "fullName": "Pon Somnang", "roleName": "Super admin", "avatarUrl": null }`
+(`users.full_name`, `admin_roles.name` and `users.avatar_url`). When `admin_role_code` is null the backend sends `"roleName": "Admin"`.
 
 `GET /api/admin/nav-counts` returns `{ "flaggedListings": 7, "openCases": 34 }`. Mock only (Later): it needs data from
 two services and there is no real endpoint yet.
@@ -219,7 +219,7 @@ two services and there is no real endpoint yet.
 `expiresIn` is how many seconds the `mfaToken` and the code live. `resendAfter` is how many seconds the admin must
 wait before asking for a new code. The web shows both countdowns from these numbers.
 
-`POST /api/admin/auth/mfa` with `{ "mfaToken", "code" }` returns `{ "accessToken", "admin": { "fullName", "roleName" } }`.
+`POST /api/admin/auth/mfa` with `{ "mfaToken", "code" }` returns `{ "accessToken", "admin": { "fullName", "roleName", "avatarUrl" } }`.
 
 `POST /api/admin/auth/mfa/resend` with `{ "mfaToken" }` returns `{ "expiresIn": 300, "resendAfter": 60 }`.
 It sends a **new code** and gives **a new 5 minutes**: the same `mfaToken` is valid for 5 more minutes, and the wrong
@@ -271,6 +271,7 @@ Both endpoints are in auth-service. The list leaves out users with status DELETE
       "fullName": "Sok Dara",
       "email": "dara@example.com",
       "phone": "012345678",
+      "avatarUrl": null,
       "role": "OWNER",
       "status": "ACTIVE",
       "trust": "VERIFIED",
@@ -297,6 +298,8 @@ Newest first (`created_at` descending).
 
 Fields:
 
+- `avatarUrl`: `users.avatar_url` (a link to the photo), or `null` when the user has no photo. The web shows a user icon
+  when it is `null` or the photo does not load.
 - `status`: ACTIVE or SUSPENDED. This is only the account status. Trial, late and paused belong to `plan` and `billing`.
 - `trust` is worked out by the backend, it is not stored. `null` for ADMIN users.
   - FLAGGED: the user has a report with `target_type = 'USER'` and status OPEN, REVIEWING or ESCALATED

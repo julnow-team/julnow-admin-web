@@ -104,7 +104,7 @@ export default function RevenueChart({ auth, series }) {
                     className="stroke-grid"
                   />
                 )}
-                <text x={PLOT.left - 6} y={y} dy="0.32em" textAnchor="end" className="fill-muted text-xs font-medium">
+                <text x={PLOT.left - 6} y={y} dy="0.32em" textAnchor="end" className="fill-muted text-xs">
                   {axisLabel(tick)}
                 </text>
               </g>
@@ -124,7 +124,7 @@ export default function RevenueChart({ auth, series }) {
                 x={isFirst ? PLOT.left : isLast ? WIDTH : coords[index].x}
                 y={194}
                 textAnchor={isFirst ? 'start' : isLast ? 'end' : 'middle'}
-                className="fill-muted text-xs font-medium"
+                className="fill-muted text-xs"
               >
                 {formatMonthShort(points[index].month, t)}
               </text>
@@ -156,7 +156,7 @@ export default function RevenueChart({ auth, series }) {
             style={{ left: `${tooltipLeft}%`, top: `${(coords[active].y / HEIGHT) * 100}%` }}
           >
             <p className="text-caption whitespace-nowrap text-muted">{formatMonth(points[active].month, t)}</p>
-            <p className="text-sm font-semibold text-ink">{formatMoney(points[active].value)}</p>
+            <p className="text-sm text-ink">{formatMoney(points[active].value)}</p>
           </div>
         )}
       </div>

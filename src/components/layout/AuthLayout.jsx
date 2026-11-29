@@ -20,7 +20,7 @@ export default function AuthLayout({ cardClassName = '', children }) {
         </div>
       </main>
 
-      <footer className="px-6 pb-5 text-center text-xs font-medium tracking-[0.01em] text-muted sm:px-[120px]">
+      <footer className="px-6 pb-5 text-center text-xs tracking-[0.01em] text-muted sm:px-[120px]">
         {t('auth.copyright')}
       </footer>
     </div>

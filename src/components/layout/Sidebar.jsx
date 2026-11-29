@@ -25,21 +25,21 @@ function NavItem({ item, count }) {
       end={item.end}
       className={({ isActive }) =>
         `flex h-[38px] items-center gap-3 rounded-md px-3 text-sm ${
-          isActive ? 'bg-primary-subtle font-semibold text-primary' : 'text-ink-soft hover:bg-hover'
+          isActive ? 'bg-primary-subtle text-primary' : 'text-ink-soft hover:bg-hover'
         }`
       }
     >
       <Icon size={18} strokeWidth={2} />
       <span className="flex-1 truncate">{t(item.labelKey)}</span>
       {count > 0 && (
-        <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-ink-soft">{count}</span>
+        <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-ink-soft">{count}</span>
       )}
     </NavLink>
   )
 }
 
 function SectionLabel({ children }) {
-  return <p className="px-3 pt-4 pb-2 text-xs font-medium tracking-[0.01em] text-muted">{children}</p>
+  return <p className="px-3 pt-4 pb-2 text-xs tracking-[0.01em] text-muted">{children}</p>
 }
 
 export default function Sidebar({ counts, admin, onLogout }) {
@@ -49,7 +49,7 @@ export default function Sidebar({ counts, admin, onLogout }) {
     <aside className="sticky top-0 flex h-screen w-[260px] shrink-0 flex-col gap-1 border-r border-line bg-surface px-4 py-5">
       <div className="flex items-center gap-2 px-2 pt-1 pb-5">
         <Logo />
-        <span className="whitespace-nowrap rounded-sm bg-subtle px-2 py-0.5 text-xs font-medium text-ink-soft">{t('app.badge')}</span>
+        <span className="whitespace-nowrap rounded-sm bg-subtle px-2 py-0.5 text-xs text-ink-soft">{t('app.badge')}</span>
       </div>
 
       <SectionLabel>{t('nav.main')}</SectionLabel>
@@ -65,10 +65,10 @@ export default function Sidebar({ counts, admin, onLogout }) {
       <div className="flex-1" />
 
       <div className="flex items-center gap-2.5 rounded-[10px] border border-line bg-canvas p-3">
-        <Avatar name={admin.fullName} size={36} />
+        <Avatar src={admin.avatarUrl} size={36} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-ink">{admin.fullName}</p>
-          <p className="truncate text-xs font-medium text-muted">{admin.roleName}</p>
+          <p className="truncate text-sm text-ink">{admin.fullName}</p>
+          <p className="truncate text-xs text-muted">{admin.roleName}</p>
         </div>
         <button type="button" onClick={onLogout} className="text-ink-soft hover:text-ink" aria-label={t('nav.logout')}>
           <LogOut size={20} />

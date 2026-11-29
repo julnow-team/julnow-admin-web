@@ -32,7 +32,7 @@ function RiskRow({ item }) {
         <Icon size={18} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-ink">{item.title}</span>
+        <span className="text-sm text-ink">{item.title}</span>
         <span className="text-caption text-muted">{[...reasons, `#${item.code}`].join(' · ')}</span>
       </span>
       <Badge tone={LEVEL_TONES[item.level]}>{t(`overview.risk.${item.level}`)}</Badge>

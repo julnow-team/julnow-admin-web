@@ -4,6 +4,7 @@ import AdminLayout from './components/layout/AdminLayout'
 import RequireAuth from './components/RequireAuth'
 import LoginPage from './pages/login/LoginPage'
 import MfaPage from './pages/login/MfaPage'
+import ListingsPage from './pages/listings/ListingsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import OverviewPage from './pages/overview/OverviewPage'
 import UsersPage from './pages/users/UsersPage'
@@ -20,7 +21,7 @@ export default function App() {
         <Route element={<AdminLayout />}>
           <Route index element={<OverviewPage />} />
           <Route path="users" element={<UsersPage />} />
-          <Route path="listings" element={<PlaceholderPage titleKey="nav.listings" task="T38" />} />
+          <Route path="listings" element={<ListingsPage />} />
           <Route path="subscriptions" element={<PlaceholderPage titleKey="nav.subscriptions" />} />
           <Route path="reports" element={<PlaceholderPage titleKey="nav.reports" task="T61" />} />
           <Route path="analytics" element={<PlaceholderPage titleKey="nav.analytics" />} />

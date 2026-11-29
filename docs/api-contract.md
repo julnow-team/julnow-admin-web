@@ -53,8 +53,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/users | T37 | P1 | done | not started |
 | GET /api/admin/users/stats | T37 | P1 | done | not started |
 | PATCH /api/admin/users/{id}/status | T37 | P1 | done | not started |
-| GET /api/admin/listings | T38 | P1 | todo | not started |
-| POST /api/admin/listings/{id}/moderation | T38 | P1 | todo | not started |
+| GET /api/admin/listings | T38 | P1 | done | not started |
+| GET /api/admin/listings/{id} | T38 | P1 | done | not started |
+| POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -161,7 +162,10 @@ range ("Last 30 days"), not a month.
 - `code` = `JN-` + listing id.
 - Each flag is data, not a sentence. The web writes the sentence with `t()`, the same as Recent activity.
   Only `PRICE_TOO_HIGH` has an extra field, `percentAboveAverage` (a whole number). `DUPLICATE_PHOTOS` and `BANNED_PHONE` have only `type`.
-  The backend works out the percent when it runs the price check, `listing_flags.detail` is not sent to the web.
+  The backend works out the percent when it runs the price check, the raw `listing_flags.detail` text is not sent to the web.
+  The Listings drawer gets more fields for each flag, see Listings (T38).
+
+The Listings page reads more fields from this endpoint (`byStatus`, `flaggedPending`), see Listings (T38).
 
 ### GET /api/admin/bookings/stats?range=30d
 
@@ -376,37 +380,252 @@ Reactivating (ACTIVE) only lets the user log in again. The refresh tokens stay r
 
 ## Listings (T38)
 
-`GET /api/admin/listings?page=0&size=10&q=&status=PENDING_REVIEW&flagged=true`
+Three endpoints for the Listings page and the review drawer, all in **listing-service** (8082):
+`GET /api/admin/listings`, `GET /api/admin/listings/{id}` and `POST /api/admin/listings/{id}/moderation`.
+The stats for the cards and tabs come from `GET /api/admin/listings/stats` (see below).
+
+Some data is in other services. listing-service asks for it, it never reads their databases:
+
+| Data | Service | Used for |
+|---|---|---|
+| Owner name, avatar, trust, member since | auth-service (batch by owner ids) | `owner` in the list and the drawer, admin name in `history` |
+| Owner plan status | auth-service | the `OWNER_PLAN_EXPIRED` check when a listing is reactivated |
+| Owner notification | booking-service (`notifications`) | after each moderation action |
+
+If auth-service does not answer, the listing still comes back and the `owner` fields are `null`. The web shows "-".
+
+### GET /api/admin/listings?page=0&size=10&q=&status=&category=&flagged=&sort=newest
 
 ```json
 {
   "items": [
     {
       "id": 31,
+      "code": "JN-31",
       "title": "Studio near AEON Mall",
       "category": "RENTAL",
       "subcategory": "ROOM",
-      "ownerName": "Sok Dara",
+      "owner": { "id": 12, "fullName": "Sok Dara", "avatarUrl": null },
       "price": 250,
       "priceUnit": "MONTH",
       "province": "Phnom Penh",
       "status": "PENDING_REVIEW",
-      "flags": ["DUPLICATE_PHOTOS"],
-      "createdAt": "2026-12-01T08:30:00Z"
+      "flags": [
+        { "type": "DUPLICATE_PHOTOS" },
+        { "type": "PRICE_TOO_HIGH", "percentAboveAverage": 41 }
+      ],
+      "createdAt": "2026-12-01T08:30:00Z",
+      "updatedAt": "2026-12-01T09:10:00Z"
     }
   ],
   "page": 0, "size": 10, "totalItems": 1, "totalPages": 1
 }
 ```
 
-`category`: RENTAL, STAY, TRAVEL (from `subcategories.category_id`). `subcategory` is the `subcategories.code` (ROOM, HOTEL, MOTO ...).
-`status`: PENDING_REVIEW, ACTIVE, CHANGES_REQUESTED, REJECTED, PAUSED.
-`flags` values: DUPLICATE_PHOTOS, PRICE_TOO_HIGH, BANNED_PHONE (only flags not yet resolved).
+| Filter | Values | Meaning |
+|---|---|---|
+| `q` | text | Part of `title` (not case sensitive), or the listing id (`31` or `JN-31`). The owner name is not searched: it is not in `julnow_listing`. |
+| `status` | PENDING_REVIEW, ACTIVE, CHANGES_REQUESTED, REJECTED, PAUSED | `listings.status` |
+| `category` | RENTAL, STAY, TRAVEL | from `subcategories.category_id` |
+| `flagged` | `true`, `false` | `true` = at least one unresolved flag, `false` = none |
+| `sort` | `newest` (default), `oldest` | by `updated_at`. A listing that the owner sends again moves up. |
 
-`POST /api/admin/listings/{id}/moderation` with `{ "action": "APPROVE" }` or
-`{ "action": "REQUEST_CHANGES" | "REJECT" | "PAUSE", "reason": "..." }`.
-Reason is required for REQUEST_CHANGES, REJECT and PAUSE. Returns the updated listing.
-Backend writes `moderation_logs` and sends a notification to the owner.
+Fields:
+
+- `code` is `JN-` + `id`, the same as in the Overview.
+- `category` is RENTAL, STAY or TRAVEL. `subcategory` is `subcategories.code`: RENTAL has ROOM, CONDO, APARTMENT, STAY has HOTEL, RESORT, VILLA, TRAVEL has MOTO, CAR, BIKE.
+  The web writes the name with `t()` and shows the code when it has no text for it.
+- `price` is a number in USD. The database has no currency column, so USD is assumed. `priceUnit` is HOUR, DAY, NIGHT or MONTH.
+- `flags` are only the **unresolved** `listing_flags`. `type` is DUPLICATE_PHOTOS, PRICE_TOO_HIGH or BANNED_PHONE.
+  Only `PRICE_TOO_HIGH` has `percentAboveAverage` (a whole number), the same as in `riskExceptions`.
+  An empty list means "no flags". The web does not say "Passed", because a flag that an admin already resolved is not in the list.
+- `owner` is `null` when auth-service does not answer.
+
+### GET /api/admin/listings/stats (fields for the Listings page)
+
+This is the same endpoint as in the Overview. The Listings page reads these extra fields. They do not use `range`:
+
+```json
+{
+  "byStatus": { "PENDING_REVIEW": 30, "ACTIVE": 3462, "CHANGES_REQUESTED": 23, "REJECTED": 148, "PAUSED": 142 },
+  "flaggedPending": 7
+}
+```
+
+- `byStatus` counts every listing by status. The "All" tab is the sum of the five numbers.
+- `flaggedPending` counts listings with status PENDING_REVIEW and at least one unresolved flag.
+- `activeListings` (`value`, `change`) and `pausedListings` are already in the Overview shape. `change` can be `null`
+  (the database does not keep the status history), then the web hides the badge.
+- The four cards: Active (`activeListings`), Needs review (`byStatus.PENDING_REVIEW`, "N with flags" from `flaggedPending`),
+  Paused (`pausedListings`) and Changes requested (`byStatus.CHANGES_REQUESTED`).
+- The two alerts: "N listings with flags are waiting for review" (`flaggedPending`, links to `status=PENDING_REVIEW&flagged=true`)
+  and "N listings are waiting for the owner to fix them" (`byStatus.CHANGES_REQUESTED`, links to `status=CHANGES_REQUESTED`).
+- The Figma Drafts card, tab and "Remind" button are dropped: a draft lives in the mobile app, not in the database.
+
+### GET /api/admin/listings/{id}
+
+The drawer. The list does not carry this data.
+
+```json
+{
+  "id": 31,
+  "code": "JN-31",
+  "title": "Studio near AEON Mall",
+  "description": "Quiet room, 5 minutes to AEON Mall ...",
+  "category": "RENTAL",
+  "subcategory": "ROOM",
+  "status": "PENDING_REVIEW",
+  "price": 250,
+  "priceUnit": "MONTH",
+  "province": "Phnom Penh",
+  "area": "BKK1",
+  "address": "Street 57, BKK1",
+  "maxGuests": null,
+  "contact": { "name": "Sok Dara", "phone": "+855 12 345 678" },
+  "property": { "bedrooms": 1, "bathrooms": 1, "sizeM2": 28, "furnished": "FULL" },
+  "vehicle": null,
+  "amenities": ["Wifi", "AC"],
+  "photos": [
+    { "id": 901, "url": "https://.../1.jpg", "sortOrder": 0, "duplicate": true },
+    { "id": 902, "url": "https://.../2.jpg", "sortOrder": 1, "duplicate": false }
+  ],
+  "owner": { "id": 12, "fullName": "Sok Dara", "avatarUrl": null, "trust": "VERIFIED", "memberSince": "2025-03-04T00:00:00Z", "activeListings": 4 },
+  "level": "HIGH",
+  "flags": [
+    { "type": "DUPLICATE_PHOTOS", "matchedListingId": 41008, "matchedPhotos": 4 },
+    { "type": "PRICE_TOO_HIGH", "percentAboveAverage": 43, "areaAveragePrice": 315 },
+    { "type": "BANNED_PHONE" }
+  ],
+  "history": [
+    { "action": "REQUEST_CHANGES", "reason": "Please add real photos.", "adminName": "Pon Somnang", "createdAt": "2026-12-01T10:00:00Z" }
+  ],
+  "createdAt": "2026-12-01T08:30:00Z",
+  "updatedAt": "2026-12-01T09:10:00Z"
+}
+```
+
+- `property` is for RENTAL and STAY (`property_details`), `vehicle` is for TRAVEL (`vehicle_details`). The other one is `null`.
+  Fields that the owner left empty are `null`.
+- `amenities` are the `amenities.name` texts. They have no code, so the web shows them as they are.
+- `photos` are sorted by `sortOrder` (0 is the cover, at most 10). `duplicate` is `true` when the `content_hash` of the photo is the
+  same as a photo of **another** listing.
+- `owner.trust` has the same rule as the Users page (FLAGGED, VERIFIED, UNVERIFIED). `memberSince` is `users.created_at`.
+  `activeListings` counts the owner's listings with status ACTIVE.
+- `level` is HIGH or MEDIUM with the same rule as the Overview (HIGH = 2 or more unresolved flags, or BANNED_PHONE), and `null` with no flags.
+- `flags` are the unresolved flags, with the data the web needs to write the sentence with `t()`:
+
+| `type` | Extra fields |
+|---|---|
+| DUPLICATE_PHOTOS | `matchedListingId` (the other listing), `matchedPhotos` (how many photos match) |
+| PRICE_TOO_HIGH | `percentAboveAverage`, `areaAveragePrice` (USD) |
+| BANNED_PHONE | none. The web only says the phone is on the banned list. It does not show who else used it. |
+
+  The backend keeps these fields as JSON text in `listing_flags.detail` (no new column) and sends them as fields.
+  The raw `detail` text is not sent. The percent and the average come from the price check. How far above the average is a flag
+  is a backend setting, not decided in this file.
+- `history` is the `moderation_logs` of the listing, newest first. `adminName` comes from auth-service (`null` if it does not answer).
+  `reason` is `null` for APPROVE.
+- 404 `LISTING_NOT_FOUND` when the listing does not exist.
+
+### POST /api/admin/listings/{id}/moderation
+
+`{ "action": "APPROVE" }` or `{ "action": "REQUEST_CHANGES" | "REJECT" | "PAUSE", "reason": "..." }`.
+Returns the updated listing in the shape of `GET /api/admin/listings/{id}`.
+
+Which action is allowed for which status:
+
+| From | Action | To | Reason |
+|---|---|---|---|
+| PENDING_REVIEW | APPROVE | ACTIVE | no |
+| PENDING_REVIEW | REQUEST_CHANGES | CHANGES_REQUESTED | required |
+| PENDING_REVIEW | REJECT | REJECTED | required |
+| ACTIVE | PAUSE | PAUSED | required |
+| ACTIVE | REJECT | REJECTED | required |
+| CHANGES_REQUESTED | REJECT | REJECTED | required (the owner never fixes it) |
+| PAUSED | APPROVE | ACTIVE | no. The web calls it "Reactivate". |
+| REJECTED | none | REJECTED | final, every action answers 409. The owner creates a new listing. |
+
+| Case | Answer |
+|---|---|
+| `action` is not one of the four | 400 `ACTION_INVALID` |
+| `reason` is empty (only spaces count as empty) for REQUEST_CHANGES, REJECT or PAUSE | 400 `REASON_REQUIRED` |
+| `reason` is longer than 500 characters | 400 `REASON_TOO_LONG` |
+| The user is not an ADMIN | 403 `FORBIDDEN` |
+| The listing does not exist | 404 `LISTING_NOT_FOUND` |
+| The action is not allowed for the current status (also when another admin already handled it) | 409 `STATUS_INVALID` |
+| APPROVE on PAUSED and the owner's latest subscription is EXPIRED (or CANCELLED and its period has ended) | 409 `OWNER_PLAN_EXPIRED` |
+| APPROVE (publish or reactivate) and the owner is SUSPENDED | 409 `OWNER_SUSPENDED` |
+
+On the 409 `STATUS_INVALID` the web reloads the row and says the listing was already reviewed.
+A listing that the system paused for late payment becomes ACTIVE again through the payment flow, not through this endpoint.
+
+Backend rules, one transaction in listing-service:
+
+1. Check the status and the reason as in the tables above.
+2. Change `listings.status` and `updated_at`.
+3. Set `resolved = true` on **all** unresolved `listing_flags` of the listing. The admin handled them, so the case is closed and the
+   Overview "open cases" number goes down. If the owner sends the listing again, the checks run again and make new flags.
+4. Write one row in `moderation_logs`: `listing_id`, `admin_id` (from `X-User-Id`), `action`, `reason` (`null` for APPROVE).
+
+After the commit the backend writes the owner's notification in booking-service (see the next section).
+If that call fails, the moderation stays. The backend logs the error and tries again later.
+
+How listings get their first status (the mobile app calls listing-service, not this file):
+
+- The owner sends a new listing and the checks run. No flag: the listing becomes ACTIVE at once (auto publish, no `moderation_logs` row).
+  One or more flags: PENDING_REVIEW, the flags are saved.
+- The owner edits a CHANGES_REQUESTED listing and sends it again: it always becomes PENDING_REVIEW, even when the checks find nothing,
+  because an admin asked for the change. So a PENDING_REVIEW listing can have no flags.
+
+### ERD gaps for this page
+
+| Gap | Decision |
+|---|---|
+| No draft status | Drafts live in the mobile app. Not shown in the admin. |
+| The database does not keep why a listing is PAUSED (admin, report or late payment) | The web shows "Paused". The drawer history shows the reason when an admin paused it. |
+| No internal note for admins (`moderation_logs.reason` is shown to the owner) | Not in the MVP. Later: a `note` column in `moderation_logs` with a new Flyway file. |
+| `subcategories.code` seed: the ERD notes and the data dictionary only name ROOM, HOTEL and MOTO | The 9 codes come from the project proposal (table 1.1), listed in the field notes above. Please use them in the seed. The web shows the code when it has no text for it. |
+| No currency column | USD is assumed. |
+| `listing_flags.detail` is free text (VARCHAR 255) | It holds JSON text with the fields above. No column change. |
+| No similarity percent for duplicate photos | Dropped. The web shows how many photos match and a link to the other listing. |
+| No bookings, disputes or risk score for the owner in the drawer | Dropped for the MVP (three services, and no formula for the score). |
+
+## Listing review: what the owner sees (for the mobile app)
+
+Short rules for the owner app. The admin side is in the section above.
+
+**Status of a listing** (My listings). The app writes the final texts. Suggested: In review, Live, Changes needed, Rejected, Paused.
+
+| Status | What the owner can do |
+|---|---|
+| PENDING_REVIEW | Wait. No editing while the listing is in review. |
+| ACTIVE | Edit as before. (Checks on the edit of a live listing are not decided yet. P2.) |
+| CHANGES_REQUESTED | Edit, then press **Resubmit**. The status becomes PENDING_REVIEW and the checks run again. |
+| REJECTED | Final. No editing and no resubmit. The owner creates a new listing. |
+| PAUSED | No editing. The owner cannot reactivate it. |
+
+Resubmit is an owner endpoint (not in this file). Only CHANGES_REQUESTED can be sent again, any other status answers 409.
+
+**Reason banner.** For CHANGES_REQUESTED, REJECTED and PAUSED the app shows a banner on the listing with the latest reason.
+The owner listing response must include `moderation`: `{ "action", "reason", "createdAt" }`, the newest row of `moderation_logs` for that listing
+(`null` when there is none). The reason is free text that the admin typed (Khmer or English). The app shows it as it is.
+Show the banner only when the action matches the status: REQUEST_CHANGES with CHANGES_REQUESTED, REJECT with REJECTED, PAUSE with PAUSED.
+A PAUSED listing with no matching PAUSE log was paused by the system for late payment. Then the app says to check the plan, with no reason.
+
+**Notifications.** The backend writes one row in `notifications` for the owner (`related_type` = `LISTING`, `related_id` = the listing id,
+tap opens the listing). `type` tells the app what to write. The app writes the title from `type` in the owner's language.
+`body` has only the admin's reason (empty when there is none). `title` is required in the table, so the backend fills it with an
+English default and the app does not use it.
+
+| `type` | When | `body` |
+|---|---|---|
+| LISTING_APPROVED | An admin approves a PENDING_REVIEW listing, or the checks find no flag and it is published by itself | empty |
+| LISTING_CHANGES_REQUESTED | An admin asks for changes | the reason |
+| LISTING_REJECTED | An admin rejects the listing | the reason |
+| LISTING_PAUSED | An admin pauses a live listing | the reason |
+| LISTING_REACTIVATED | An admin reactivates a paused listing | empty |
+
+No email and no push message in the MVP. The owner sees the notification in the app.
 
 ## Payment (owner subscriptions)
 

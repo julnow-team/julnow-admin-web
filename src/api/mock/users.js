@@ -1,5 +1,8 @@
 import { ApiError } from '../client'
 import { wait } from './wait'
+import photo1 from '../../assets/avatars/user-1.svg'
+import photo2 from '../../assets/avatars/user-2.svg'
+import photo3 from '../../assets/avatars/user-3.svg'
 
 // Same shapes as docs/api-contract.md (Users). The list, the filters and the stats work like the server.
 // The data is in a variable, so suspend and reactivate change the list and the stats.
@@ -32,6 +35,7 @@ function user(id, fullName, email, phone, role, trust, extra = {}) {
     email,
     phone,
     role,
+    avatarUrl: null,
     status: 'ACTIVE',
     trust,
     plan: null,
@@ -44,17 +48,17 @@ function user(id, fullName, email, phone, role, trust, extra = {}) {
 
 const users = [
   // Admins: no trust, no plan, no billing
-  user(1, 'Pon Somnang', 'pon.somnang@julnow.com', '012100001', 'ADMIN', null),
+  user(1, 'Pon Somnang', 'pon.somnang@julnow.com', '012100001', 'ADMIN', null, { avatarUrl: photo1 }),
   user(2, 'Rithy Meas', 'rithy.meas@julnow.com', '012100002', 'ADMIN', null),
   user(3, 'Chantha Rom', 'chantha.rom@julnow.com', null, 'ADMIN', null, { lastLoginAt: null }),
 
   // Owners: every plan, plan status and billing case
-  user(4, 'Sokha Chan', 'sokha.chan@gmail.com', '012345678', 'OWNER', 'VERIFIED', { plan: plan('PRO', 'ACTIVE', 21), billing: 'PAID' }),
+  user(4, 'Sokha Chan', 'sokha.chan@gmail.com', '012345678', 'OWNER', 'VERIFIED', { plan: plan('PRO', 'ACTIVE', 21), billing: 'PAID', avatarUrl: photo2 }),
   user(5, 'Chenda Lim', 'chenda.lim@gmail.com', '098765432', 'OWNER', 'VERIFIED', { plan: plan('PRO', 'ACTIVE', 9), billing: 'PAID' }),
   user(6, 'Srey Neang Phal', 'sreyneang.p@gmail.com', '081222333', 'OWNER', 'UNVERIFIED', { plan: plan('TRIAL', 'TRIALING', 10) }),
   user(7, 'Visal Heng', 'visal.heng@yahoo.com', '017888999', 'OWNER', 'VERIFIED', { plan: plan('PRO', 'PAST_DUE', -1), billing: 'PAST_DUE' }),
   user(8, 'Bopha Sok', 'bopha.sok@gmail.com', '069111222', 'OWNER', 'VERIFIED', { plan: plan('STARTER', 'EXPIRED', -12), billing: 'FAILED' }),
-  user(9, 'Sovann Pich', 'sovann.pich@gmail.com', '093555666', 'OWNER', 'VERIFIED', { plan: plan('STARTER', 'ACTIVE', 17), billing: 'PAID' }),
+  user(9, 'Sovann Pich', 'sovann.pich@gmail.com', '093555666', 'OWNER', 'VERIFIED', { plan: plan('STARTER', 'ACTIVE', 17), billing: 'PAID', avatarUrl: photo3 }),
   user(10, 'Kosal Tep Chhaiyaroth Panharith', 'kosal.tep.chhaiyaroth.panharith@mail.example.com', '010777888', 'OWNER', 'VERIFIED', { plan: plan('STARTER', 'ACTIVE', 2), billing: 'UNPAID' }),
   user(11, 'Mony Ouk', 'mony.ouk@gmail.com', '085444555', 'OWNER', 'VERIFIED', { plan: plan('TRIAL', 'TRIALING', 3) }),
   user(12, 'Rattanak Vong', 'rattanak.vong@gmail.com', '012666777', 'OWNER', 'FLAGGED', { plan: plan('STARTER', 'PAST_DUE', -2), billing: 'PAST_DUE' }),
@@ -82,11 +86,11 @@ const users = [
   user(32, 'Nimol Chum', 'nimol.chum@gmail.com', '012300116', 'TENANT', 'VERIFIED'),
   user(33, 'Sreypich Tan', 'sreypich.tan@gmail.com', '012300117', 'TENANT', 'VERIFIED'),
   user(34, 'Pheakdey Mao', 'pheakdey.mao@gmail.com', '012300118', 'TENANT', 'VERIFIED', { status: 'SUSPENDED' }),
-  user(35, 'Davin Noun', 'davin.noun@gmail.com', '012300119', 'TENANT', 'VERIFIED'),
+  user(35, 'Davin Noun', 'davin.noun@gmail.com', '012300119', 'TENANT', 'VERIFIED', { avatarUrl: photo2 }),
   user(36, 'Kunthea Sao', 'kunthea.sao@gmail.com', null, 'TENANT', 'UNVERIFIED'),
   user(37, 'Somaly Prak', 'somaly.prak@gmail.com', '012300121', 'TENANT', 'VERIFIED'),
   user(38, 'Sambath Uk', 'sambath.uk@gmail.com', '012300122', 'TENANT', 'VERIFIED'),
-  user(39, 'Leakhena Doeur', 'leakhena.doeur@gmail.com', '012300123', 'TENANT', 'VERIFIED'),
+  user(39, 'Leakhena Doeur', 'leakhena.doeur@gmail.com', '012300123', 'TENANT', 'VERIFIED', { avatarUrl: photo1 }),
   user(40, 'Seyha Men', 'seyha.men@gmail.com', '012300124', 'TENANT', 'VERIFIED'),
 
   // Never in the list or in the numbers

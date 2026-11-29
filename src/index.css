@@ -57,11 +57,25 @@
   --color-segment: var(--color-segment-track);
   --color-segment-active: var(--color-segment-thumb);
 
-  /* Text sizes from Figma that Tailwind does not have */
-  --text-metric: 28px;
-  --text-metric--line-height: 36px;
-  --text-caption: 13px;
-  --text-caption--line-height: 18px;
+  /* Text sizes. They are a bit smaller than Figma, so Inter and Battambang look the same size in one line.
+     xs 12 = table header, label, badge. sm 13 = body, table. button 14. base 15 = card title.
+     2xl 22 = page title. metric 26 = KPI number. Khmer text stays at 12 or more, smaller is hard to read. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 15px;
+  --text-base--line-height: 22px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 30px;
+  --text-metric: 26px;
+  --text-metric--line-height: 34px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-button: 14px;
+  --text-button--line-height: 20px;
 }
 
 @layer base {

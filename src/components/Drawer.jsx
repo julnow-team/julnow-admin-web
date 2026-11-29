@@ -22,12 +22,12 @@ export default function Drawer({ open, onClose, title, subtitle, badge, children
           <header className="flex min-h-18 items-center justify-between gap-3 border-b border-line px-6 py-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 id={titleId} className="text-base font-semibold text-ink">
+                <h2 id={titleId} className="text-base text-ink">
                   {title}
                 </h2>
                 {badge}
               </div>
-              {subtitle && <p className="text-xs font-medium tracking-[0.01em] text-muted">{subtitle}</p>}
+              {subtitle && <p className="text-xs tracking-[0.01em] text-muted">{subtitle}</p>}
             </div>
             <IconButton icon={X} iconSize={20} bordered label={t('common.close')} onClick={onClose} />
           </header>

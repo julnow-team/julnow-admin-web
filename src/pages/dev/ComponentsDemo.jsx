@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MoreVertical, Search, X } from 'lucide-react'
 import Avatar from '../../components/Avatar'
 import Badge from '../../components/Badge'
@@ -93,10 +93,8 @@ const debounced = useDebounce(search)   // send this one to the API
   { label: t('users.suspend'), onClick: () => askSuspend(user) },
 ]} />`,
 
-  Menu: `<div className="relative">
-  <button onClick={toggle}>Open</button>
-  {open && <Menu><MenuItem>View details</MenuItem></Menu>}
-</div>`,
+  Menu: `<button ref={buttonRef} onClick={toggle}>Open</button>
+{open && <Menu anchorRef={buttonRef}><MenuItem>View details</MenuItem></Menu>}`,
 
   Dialog: `<Dialog open={open} onClose={() => setOpen(false)} title="Title"
   actions={<Button onClick={() => setOpen(false)}>Done</Button>}>
@@ -199,6 +197,7 @@ function Contents() {
 
 export default function ComponentsDemo() {
   const { t } = useI18n()
+  const menuAnchorRef = useRef(null)
   const [role, setRole] = useState('all')
   const [sort, setSort] = useState('newest')
   const [search, setSearch] = useState('')
@@ -272,7 +271,7 @@ export default function ComponentsDemo() {
       header: t('demo.colUser'),
       render: (user) => (
         <div className="flex items-center gap-2.5">
-          <Avatar name={user.name} size={36} />
+          <Avatar src={user.avatarUrl} size={36} />
           <div className="min-w-0">
             <p className={`font-semibold ${user.rowTone === 'danger' ? 'text-danger' : 'text-ink'}`}>{user.name}</p>
             <p className="text-caption text-muted">{user.email}</p>
@@ -360,10 +359,10 @@ export default function ComponentsDemo() {
               </div>
             </Section>
 
-            <Section name="Select" note="Click it, or Tab to it and press the arrow keys, Enter and Esc. align='right' keeps the menu inside the screen.">
+            <Section name="Select" note="Click it, or Tab to it and press the arrow keys, Enter and Esc. The menu moves left or up when there is no room.">
               <div className="flex items-center gap-3">
                 <Select prefix={t('demo.role')} label={t('demo.role')} value={role} onChange={setRole} options={roles} />
-                <Select prefix={t('demo.sort')} label={t('demo.sort')} value={sort} onChange={setSort} options={sorts} align="right" className="ml-auto" />
+                <Select prefix={t('demo.sort')} label={t('demo.sort')} value={sort} onChange={setSort} options={sorts} className="ml-auto" />
               </div>
               <p className="mt-4 text-sm text-ink-soft">
                 Role: {role}, sort: {sort}
@@ -439,9 +438,9 @@ export default function ComponentsDemo() {
           <Group id="overlays" title="Overlays">
             <Section name="Menu" note="Used inside Select and RowActions. This one is always open.">
               <div className="h-44">
-                <div className="relative inline-block">
-                  <span className="text-sm text-ink-soft">{t('demo.menu')}</span>
-                  <Menu>
+                <div className="inline-block">
+                  <span ref={menuAnchorRef} className="text-sm text-ink-soft">{t('demo.menu')}</span>
+                  <Menu anchorRef={menuAnchorRef}>
                     <MenuItem>{t('demo.viewDetails')}</MenuItem>
                     <MenuItem selected>{t('demo.edit')}</MenuItem>
                     <MenuItem active>{t('demo.remove')}</MenuItem>

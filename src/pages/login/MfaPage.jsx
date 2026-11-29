@@ -81,7 +81,7 @@ export default function MfaPage() {
       <Button variant="link" size="sm" icon={ArrowLeft} onClick={handleBack} className="-ml-3">
         {t('mfa.back')}
       </Button>
-      <h1 className="mt-2 text-metric font-bold text-ink">{t('mfa.title')}</h1>
+      <h1 className="mt-2 text-2xl font-bold text-ink">{t('mfa.title')}</h1>
       <p className="mt-2 text-sm text-ink-soft">{t('mfa.subtitle')}</p>
 
       <div className="mt-6 flex items-center gap-3 rounded-md bg-subtle p-3">
@@ -89,20 +89,20 @@ export default function MfaPage() {
           <Mail size={20} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold break-words text-ink-soft">{t('mfa.method')}</p>
-          <p className="text-xs font-medium tracking-[0.01em] break-words text-ink-soft">
+          <p className="text-sm break-words text-ink-soft">{t('mfa.method')}</p>
+          <p className="text-xs tracking-[0.01em] break-words text-ink-soft">
             {t('mfa.sentTo', { email: maskEmail(pendingMfa.email) })}
           </p>
         </div>
-        <p className="shrink-0 rounded-full bg-canvas px-2.5 py-1 text-xs font-medium tracking-[0.01em] text-ink-soft">
+        <p className="shrink-0 rounded-full bg-canvas px-2.5 py-1 text-xs tracking-[0.01em] text-ink-soft">
           {expiresIn > 0 ? t('mfa.expiresIn', { time: formatClock(expiresIn) }) : t('mfa.expired')}
         </p>
       </div>
 
       <form ref={formRef} onSubmit={handleSubmit} className="mt-6 flex flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-sm font-semibold text-ink">{t('mfa.code')}</p>
-          <p className="text-xs font-medium tracking-[0.01em] text-muted">{t('mfa.digits')}</p>
+          <p className="text-sm text-ink">{t('mfa.code')}</p>
+          <p className="text-xs tracking-[0.01em] text-muted">{t('mfa.digits')}</p>
         </div>
 
         <CodeInput
@@ -116,7 +116,7 @@ export default function MfaPage() {
         />
 
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <p className="text-xs font-medium tracking-[0.01em] text-muted">
+          <p className="text-xs tracking-[0.01em] text-muted">
             {resendIn > 0 && t('mfa.resendIn', { time: formatClock(resendIn) })}
           </p>
           <Button
@@ -145,7 +145,7 @@ export default function MfaPage() {
         </Button>
       </form>
 
-      <p className="mt-6 border-t border-line pt-6 text-center text-xs font-medium tracking-[0.01em] text-muted">
+      <p className="mt-6 border-t border-line pt-6 text-center text-xs tracking-[0.01em] text-muted">
         {t('login.support')}
       </p>
     </AuthLayout>

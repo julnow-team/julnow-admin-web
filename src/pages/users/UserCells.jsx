@@ -17,9 +17,9 @@ function Empty() {
 export function UserCell({ user }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar name={user.fullName} />
+      <Avatar src={user.avatarUrl} />
       <div className="min-w-0">
-        <p className="truncate font-medium text-ink">{user.fullName}</p>
+        <p className="truncate text-ink">{user.fullName}</p>
         <p className="truncate text-caption text-muted">{user.email}</p>
       </div>
     </div>
@@ -69,7 +69,7 @@ function planLine(plan, t) {
     const days = daysLeft(plan.graceUntil)
     return t(days === 1 ? 'users.planLine.PAST_DUE_ONE' : 'users.planLine.PAST_DUE', { days })
   }
-  return t(`users.planLine.${plan.status}`, { date: formatDate(plan.endsAt, t) })
+  return t(`users.planLine.${plan.status}`, { date: formatDate(plan.endsAt) })
 }
 
 export function PlanCell({ plan }) {

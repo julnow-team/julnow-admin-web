@@ -26,6 +26,7 @@ npm run build    # must pass before a PR
 
 - Colours only through Tailwind token classes: `bg-canvas`, `bg-surface`, `bg-subtle`, `bg-hover`, `border-line`, `border-line-strong`, `text-ink`, `text-ink-soft`, `text-muted`, `bg-primary`, `hover:bg-primary-hover`, `bg-primary-subtle`, `text-primary`, `text-on-primary`, `text-success` / `bg-success-subtle`, `warning`, `danger`. Never write hex colours in a component. These work in light and dark mode without `dark:` classes.
 - Spacing follows Figma: `p-2` = 8px, `p-4` = 16px, `gap-6` = 24px. Radius: `rounded-md` 8px, `rounded-lg` 12px, `rounded-xl` 16px.
+- Text: Inter for Latin letters and digits, Battambang for Khmer (npm packages `@fontsource-variable/inter` and `@fontsource/battambang`, imported in `src/main.jsx`). Weight is 400 everywhere. Bold only for page titles and KPI numbers (`font-bold`). Do not use `font-medium` or `font-semibold`: Battambang has only 400 and 700. Sizes: `text-xs` 12, `text-sm` 13, `text-base` 15, `text-button` 14 (buttons), `text-2xl` 22 (page title), `text-metric` 26 (KPI number).
 - Every text the user sees goes through `t('key')` and the key is added to both `en.js` and `km.js`.
 - Icons: `lucide-react` (same set as the Figma icons, which are Feather).
 - Function components only. Start simple; add state only when needed.
@@ -49,6 +50,7 @@ Figma is the guide for layout, structure and what each screen contains, not a st
   Khmer text must be short, simple and easy to understand. Buttons and labels: 1-3 words.
   Messages: one short sentence. No long formal phrases. If English is short, Khmer must be short too.
   Use "បង្ហោះ" for publish.
+  Keep technical and product words in English inside Khmer text: Admin, Email, OTP, MFA, KHQR, PayWay, CSV, ID, and the plan names Trial, Starter, Pro.
 - Colours: use our tokens and keep colours few and consistent across the app. If Figma uses too many colours or is inconsistent, simplify and tell Sopheak.
 - If Figma does not fit the business rules, propose a change with the reason.
 
@@ -67,7 +69,7 @@ Dialogs are in section 1951:14757 (e.g. Suspend 1951:14758).
 
 ## Done so far
 
-- Template, Kantumruy Pro font
+- Template, Inter + Battambang fonts (npm packages)
 - T20 layout: Sidebar, TopBar, AdminLayout, routes for 7 pages + /login (placeholder pages)
 - Light/dark mode and Khmer/English with flags
 

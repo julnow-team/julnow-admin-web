@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { formatNumber } from '../lib/format'
 import { useI18n } from '../lib/i18n'
 import IconButton from './IconButton'
@@ -44,7 +44,13 @@ export default function Pagination({ page, size, totalItems, totalPages, onPageC
       </p>
 
       <IconButton
-        icon={ArrowLeft}
+        icon={ChevronsLeft}
+        label={t('pagination.first')}
+        disabled={page === 0}
+        onClick={() => onPageChange(0)}
+      />
+      <IconButton
+        icon={ChevronLeft}
         label={t('pagination.previous')}
         disabled={page === 0}
         onClick={() => onPageChange(page - 1)}
@@ -62,7 +68,7 @@ export default function Pagination({ page, size, totalItems, totalPages, onPageC
             aria-label={t('pagination.page', { page: number + 1 })}
             aria-current={number === page ? 'page' : undefined}
             onClick={() => onPageChange(number)}
-            className={`flex size-8 min-w-8 cursor-pointer items-center justify-center rounded-md px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary ${number === page ? 'bg-primary-subtle font-semibold text-primary' : 'text-ink-soft hover:bg-hover'}`}
+            className={`flex size-8 min-w-8 cursor-pointer items-center justify-center rounded-md px-2 text-sm focus-visible:outline-2 focus-visible:outline-primary ${number === page ? 'bg-primary-subtle text-primary' : 'text-ink-soft hover:bg-hover'}`}
           >
             {formatNumber(number + 1)}
           </button>
@@ -70,10 +76,16 @@ export default function Pagination({ page, size, totalItems, totalPages, onPageC
       )}
 
       <IconButton
-        icon={ArrowRight}
+        icon={ChevronRight}
         label={t('pagination.next')}
         disabled={page >= totalPages - 1}
         onClick={() => onPageChange(page + 1)}
+      />
+      <IconButton
+        icon={ChevronsRight}
+        label={t('pagination.last')}
+        disabled={page >= totalPages - 1}
+        onClick={() => onPageChange(totalPages - 1)}
       />
     </nav>
   )

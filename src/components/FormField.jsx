@@ -9,7 +9,7 @@ export default function FormField({ label, error, invalid, trailing, id, classNa
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-xs font-medium tracking-[0.01em] text-ink-soft">
+      <label htmlFor={inputId} className="text-xs tracking-[0.01em] text-ink-soft">
         {label}
       </label>
       <div

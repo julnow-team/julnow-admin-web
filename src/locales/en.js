@@ -67,8 +67,10 @@ export default {
 
   'pagination.label': 'Pagination',
   'pagination.summary': 'Showing {from}–{to} of {total} {label}',
+  'pagination.first': 'First page',
   'pagination.previous': 'Previous page',
   'pagination.next': 'Next page',
+  'pagination.last': 'Last page',
   'pagination.page': 'Page {page}',
 
   'placeholder.body': 'This page is built in {task}.',
@@ -127,7 +129,7 @@ export default {
   'overview.range.90d': 'Last 90 days',
   'overview.export': 'Export report',
   'overview.exportSoon': 'Export is not available yet',
-  'overview.viewAll': 'View all →',
+  'overview.viewAll': 'View all',
 
   'overview.subscriptionHealth': 'Subscription health',
   'overview.plan.PRO': 'Pro',
@@ -171,7 +173,7 @@ export default {
   'overview.reason.REPORTED': 'Reported by tenant',
 
   'overview.recentActivity': 'Recent activity',
-  'overview.viewAuditLog': 'View audit log →',
+  'overview.viewAuditLog': 'View audit log',
   'overview.activity.BOOKING_CREATED': '{actor} booked {listing} · #{code}',
   'overview.activity.LISTING_AUTO_PUBLISHED': '{listing} auto-published',
   'overview.activity.PAYMENT_FAILED': 'Payment failed — {actor} ({days} days to pay)',
@@ -179,8 +181,6 @@ export default {
   'overview.activity.PLAN_UPGRADED': '{actor} upgraded to {plan}',
   'overview.activity.SUBSCRIPTION_RENEWED': '{actor} renewed {plan} · ${amount}/mo',
   'overview.activity.LISTING_REPORTED': '{listing} reported by a tenant',
-
-  'date.format': '{month} {day}, {year}',
 
   'users.title': 'Users',
   'users.subtitle': 'Owners, tenants and admins.',

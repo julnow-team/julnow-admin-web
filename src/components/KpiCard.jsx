@@ -7,7 +7,7 @@ function Trend({ change }) {
   const tone = change > 0 ? 'bg-success-subtle text-success' : change < 0 ? 'bg-danger-subtle text-danger' : 'bg-subtle text-muted'
 
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tracking-[0.01em] ${tone}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs tracking-[0.01em] ${tone}`}>
       {change > 0 && <TrendingUp size={14} strokeWidth={2.25} />}
       {change < 0 && <TrendingDown size={14} strokeWidth={2.25} />}
       {change === 0 && <Minus size={14} strokeWidth={2.25} />}

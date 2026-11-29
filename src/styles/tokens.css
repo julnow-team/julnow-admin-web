@@ -135,7 +135,7 @@
   --radius-full: 999px;
 
   /* Typography */
-  --font-sans: "Kantumruy Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter Variable", "Battambang", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 /* Dark theme, built from the primitives (not exported from Figma yet) */

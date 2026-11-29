@@ -70,7 +70,7 @@ export default function UsersTable({ users, stats, filters, search, onSearch, on
       key: 'joined',
       header: t('users.col.joined'),
       width: 130,
-      render: (user) => <span className="whitespace-nowrap">{formatDate(user.createdAt, t)}</span>,
+      render: (user) => <span className="whitespace-nowrap">{formatDate(user.createdAt)}</span>,
     },
     {
       key: 'actions',

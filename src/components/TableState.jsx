@@ -8,7 +8,7 @@ export default function TableState({ icon: Icon, tone = 'primary', title, descri
       <span className={`mb-2 flex size-12 items-center justify-center rounded-lg ${tile}`}>
         <Icon size={24} />
       </span>
-      <p className="text-base font-semibold text-ink">{title}</p>
+      <p className="text-base text-ink">{title}</p>
       {description && <p className="max-w-md text-sm text-ink-soft">{description}</p>}
       {actions && <div className="mt-2 flex flex-wrap justify-center gap-2">{actions}</div>}
       {footnote && <p className="text-caption text-muted">{footnote}</p>}

@@ -69,7 +69,7 @@ export default function StatusDialog({ change, onClose, onDone }) {
           <p>{t(suspending ? 'users.suspendMessage' : 'users.reactivateMessage')}</p>
 
           {suspending && (
-            <label className="flex flex-col gap-1.5 text-xs font-medium tracking-[0.01em] text-ink-soft">
+            <label className="flex flex-col gap-1.5 text-xs tracking-[0.01em] text-ink-soft">
               {t('users.reasonLabel')}
               <Textarea
                 autoFocus

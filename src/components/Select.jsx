@@ -6,7 +6,7 @@ import MenuItem from './MenuItem'
 
 // Dropdown for filters. options is a list of { value, label }.
 // `prefix` is shown before the chosen option, like "Role: All". `label` is the name for screen readers.
-export default function Select({ value, onChange, options, label, prefix, align = 'left', className = '' }) {
+export default function Select({ value, onChange, options, label, prefix, className = '' }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const rootRef = useRef(null)
@@ -102,7 +102,7 @@ export default function Select({ value, onChange, options, label, prefix, align 
           tabIndex={-1}
           aria-label={label}
           aria-activedescendant={`${listId}-${active}`}
-          align={align}
+          anchorRef={buttonRef}
           className="outline-none"
           onKeyDown={handleListKeyDown}
         >

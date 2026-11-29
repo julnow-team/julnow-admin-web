@@ -12,7 +12,7 @@ export default function ProgressRow({ label, value, percent, fill, tone }) {
       <div className="flex items-center gap-2">
         <span className={`size-2 shrink-0 rounded-full ${TONES[tone]}`} />
         <span className="flex-1 text-sm text-ink">{label}</span>
-        <span className="text-sm font-semibold text-ink">{value}</span>
+        <span className="text-sm text-ink">{value}</span>
         <span className="w-9 text-right text-caption text-muted">{percent == null ? '—' : `${Math.round(percent)}%`}</span>
       </div>
       <div

@@ -28,7 +28,7 @@ export default function TopBar({ admin, hasNotifications }) {
           {hasNotifications && <span className="absolute top-2 right-2 size-1.5 rounded-full bg-danger" />}
         </button>
         <span className="h-6 w-px bg-subtle" />
-        <Avatar name={admin.fullName} size={32} />
+        <Avatar src={admin.avatarUrl} size={32} />
       </div>
     </header>
   )

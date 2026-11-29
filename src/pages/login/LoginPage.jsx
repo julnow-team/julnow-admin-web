@@ -45,7 +45,7 @@ export default function LoginPage() {
 
   return (
     <AuthLayout cardClassName="w-126 p-9">
-      <h1 className="text-2xl font-semibold text-ink">{t('login.title')}</h1>
+      <h1 className="text-2xl font-bold text-ink">{t('login.title')}</h1>
       <p className="mt-1 text-sm text-muted">{t('login.subtitle')}</p>
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
@@ -79,7 +79,7 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-xs font-medium tracking-[0.01em] text-muted">{t('login.support')}</p>
+      <p className="mt-6 text-center text-xs tracking-[0.01em] text-muted">{t('login.support')}</p>
     </AuthLayout>
   )
 }

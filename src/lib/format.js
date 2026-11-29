@@ -28,14 +28,12 @@ export function formatMonthShort(iso, t) {
   return t(`monthShort.${new Date(iso).getUTCMonth() + 1}`)
 }
 
-// "2025-03-12T10:00:00Z" -> "Mar 12, 2025" (Khmer: "12 មីនា 2025"). The order comes from the date.format text.
-export function formatDate(iso, t) {
+// "2025-03-12T10:00:00Z" -> "12-03-2025" (the same in English and Khmer)
+export function formatDate(iso) {
   const date = new Date(iso)
-  return t('date.format', {
-    month: t(`monthShort.${date.getUTCMonth() + 1}`),
-    day: date.getUTCDate(),
-    year: date.getUTCFullYear(),
-  })
+  const day = String(date.getUTCDate()).padStart(2, '0')
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
+  return `${day}-${month}-${date.getUTCFullYear()}`
 }
 
 // Whole days from now until iso, never below 0

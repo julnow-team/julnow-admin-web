@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getUsers, getUserStats } from '../../api/users'
 import PageHeader from '../../components/PageHeader'
 import { useI18n } from '../../lib/i18n'
+import { useToast } from '../../lib/toast'
 import { useApi } from '../../lib/useApi'
 import AlertRow from './AlertRow'
 import KpiRow from './KpiRow'
@@ -12,6 +13,7 @@ import { useUserFilters } from './useUserFilters'
 
 export default function UsersPage() {
   const { t } = useI18n()
+  const showToast = useToast()
   const { filters, search, setSearch, setFilter, setPage, reset } = useUserFilters()
 
   const stats = useApi(getUserStats)
@@ -25,9 +27,10 @@ export default function UsersPage() {
     setChange({ user, status })
   }
 
-  // After a suspend or reactivate: show the new status in the drawer, and load the list and the numbers again
+  // After a suspend or reactivate: say it worked, show the new status in the drawer, and load the list and the numbers again
   function handleDone(updated) {
     setChange(null)
+    showToast(t(updated.status === 'SUSPENDED' ? 'users.toast.suspended' : 'users.toast.reactivated', { name: updated.fullName }))
     if (viewing?.id === updated.id) setViewing(updated)
     users.reload()
     stats.reload()

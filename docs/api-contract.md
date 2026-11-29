@@ -433,7 +433,7 @@ If auth-service does not answer, the listing still comes back and the `owner` fi
 Fields:
 
 - `code` is `JN-` + `id`, the same as in the Overview.
-- `category` is RENTAL, STAY or TRAVEL. `subcategory` is `subcategories.code` (ROOM, HOTEL, MOTO ...).
+- `category` is RENTAL, STAY or TRAVEL. `subcategory` is `subcategories.code`: RENTAL has ROOM, CONDO, APARTMENT, STAY has HOTEL, RESORT, VILLA, TRAVEL has MOTO, CAR, BIKE.
   The web writes the name with `t()` and shows the code when it has no text for it.
 - `price` is a number in USD. The database has no currency column, so USD is assumed. `priceUnit` is HOUR, DAY, NIGHT or MONTH.
 - `flags` are only the **unresolved** `listing_flags`. `type` is DUPLICATE_PHOTOS, PRICE_TOO_HIGH or BANNED_PHONE.
@@ -584,7 +584,7 @@ How listings get their first status (the mobile app calls listing-service, not t
 | No draft status | Drafts live in the mobile app. Not shown in the admin. |
 | The database does not keep why a listing is PAUSED (admin, report or late payment) | The web shows "Paused". The drawer history shows the reason when an admin paused it. |
 | No internal note for admins (`moderation_logs.reason` is shown to the owner) | Not in the MVP. Later: a `note` column in `moderation_logs` with a new Flyway file. |
-| `subcategories.code` seed: only ROOM, HOTEL and MOTO are written in the ERD notes and the data dictionary | The other 6 codes are not written anywhere yet. Please add them to the seed docs. The web shows the code when it has no text for it. |
+| `subcategories.code` seed: the ERD notes and the data dictionary only name ROOM, HOTEL and MOTO | The 9 codes come from the project proposal (table 1.1), listed in the field notes above. Please use them in the seed. The web shows the code when it has no text for it. |
 | No currency column | USD is assumed. |
 | `listing_flags.detail` is free text (VARCHAR 255) | It holds JSON text with the fields above. No column change. |
 | No similarity percent for duplicate photos | Dropped. The web shows how many photos match and a link to the other listing. |

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { getNavCounts } from '../../api/navigation'
 import { useAuth } from '../../lib/auth'
+import { ToastProvider } from '../../lib/toast'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 
@@ -21,14 +22,16 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar counts={counts} admin={admin} onLogout={handleLogout} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar admin={admin} hasNotifications />
-        <main className="flex-1 p-8">
-          <Outlet />
-        </main>
+    <ToastProvider>
+      <div className="flex min-h-screen">
+        <Sidebar counts={counts} admin={admin} onLogout={handleLogout} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar admin={admin} hasNotifications />
+          <main className="flex-1 p-8">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </ToastProvider>
   )
 }

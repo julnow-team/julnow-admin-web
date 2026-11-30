@@ -13,9 +13,21 @@ Example numbers come from the Figma Overview screen.
 - JSON field names are camelCase. Dates are ISO text (`2026-12-01T08:30:00Z`). Money is a number in USD.
 - Fixed values use the same text as the database CHECK (`ACTIVE`, `PENDING_REVIEW`).
 - List endpoints take `page` (starts at 0), `size` and return `{ items, page, size, totalItems, totalPages }`.
-- Errors return `{ "code": "MFA_INVALID", "detail": "message", "attemptsLeft": 3 }` with status 400, 401, 403, 404, 409 or 429.
+- Errors return `{ "code": "MFA_INVALID", "detail": "message", "attemptsLeft": 3 }`.
   `code` is a short UPPER_SNAKE text, the web uses it to decide what to show. `detail` is a message for the person.
   `attemptsLeft` is only sent by the MFA endpoint.
+- Common error codes, used by every endpoint. Each page adds its own codes (Login and MFA, Users, Listings, Payment).
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | The body or a parameter is missing or wrong. |
+| UNAUTHORIZED | 401 | No token, or the token is not valid. |
+| FORBIDDEN | 403 | Not allowed: the caller is not an admin, does not have the permission, or the action is blocked for this item. |
+| NOT_FOUND | 404 | The path or the item does not exist. |
+| METHOD_NOT_ALLOWED | 405 | Wrong HTTP method for this path. |
+| UNSUPPORTED_MEDIA_TYPE | 415 | The body is not JSON. |
+| INTERNAL_ERROR | 500 | Something failed on the server. `detail` has no technical data. |
+
 - Stats endpoints take `range` = `7d`, `30d` or `90d` (default `30d`). The backend may support only `30d` at first.
   The response says which range was used, in `range`.
 - The backend never sends sentences for the screen. It sends codes and numbers, the web writes the text with `t()` (English and Khmer).
@@ -43,11 +55,11 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | MRR 12-month series | T50 | Later | todo | no endpoint |
 | Recent activity | T50 | Later | todo | no endpoint |
 | Export report | T50 | Later | none, the button is disabled | no endpoint |
-| GET /api/admin/me | T20 | P1 | done (`navigation.js`) | not started |
+| GET /api/admin/me | T20 | P1 | needs update (same `admin` shape as mfa, `navigation.js`) | not started |
 | GET /api/admin/nav-counts | T20 | Later | done (`navigation.js`), mock only | no endpoint |
-| POST /api/admin/auth/login | T21 | P1 | done | not started |
-| POST /api/admin/auth/mfa | T21 | P1 | done | not started |
-| POST /api/admin/auth/mfa/resend | T21 | P1 | done | not started |
+| POST /api/admin/auth/login | T21 | P1 | needs update (`login` field, ACCOUNT_EXPIRED) | in progress (T08) |
+| POST /api/admin/auth/mfa | T21 | P1 | needs update (new `admin` shape) | in progress (T08) |
+| POST /api/admin/auth/mfa/resend | T21 | P1 | done | in progress (T08) |
 | POST /api/admin/auth/refresh | T21 | P2 | not built | not started |
 | POST /api/admin/auth/logout | T21 | P2 | not built | not started |
 | GET /api/admin/users | T37 | P1 | done | not started |
@@ -205,15 +217,16 @@ The web shows "2 min ago" from `at`.
 
 ## Current admin and sidebar counts
 
-`GET /api/admin/me` returns `{ "fullName": "Pon Somnang", "roleName": "Super admin", "avatarUrl": null }`
-(`users.full_name`, `admin_roles.name` and `users.avatar_url`). When `admin_role_code` is null the backend sends `"roleName": "Admin"`.
+`GET /api/admin/me` returns the same `admin` object as the MFA response (see Login and MFA), so the web has one admin shape:
+`{ "fullName", "username", "roleCode", "roleName", "avatarUrl", "permissions" }`.
+Every admin has an `admin_role_code` (database CHECK).
 
 `GET /api/admin/nav-counts` returns `{ "flaggedListings": 7, "openCases": 34 }`. Mock only (Later): it needs data from
 two services and there is no real endpoint yet.
 
 ## Login and MFA (T21)
 
-`POST /api/admin/auth/login` with `{ "email", "password" }` sends a 6 digit code by EMAIL
+`POST /api/admin/auth/login` with `{ "login", "password" }` sends a 6 digit code by EMAIL
 (`otp_codes.purpose = ADMIN_MFA`) and returns:
 
 ```json
@@ -223,7 +236,34 @@ two services and there is no real endpoint yet.
 `expiresIn` is how many seconds the `mfaToken` and the code live. `resendAfter` is how many seconds the admin must
 wait before asking for a new code. The web shows both countdowns from these numbers.
 
-`POST /api/admin/auth/mfa` with `{ "mfaToken", "code" }` returns `{ "accessToken", "admin": { "fullName", "roleName", "avatarUrl" } }`.
+`login` is the admin's username or email, in one field. The Login screen label is "Username or Email".
+
+- A `login` with "@" is an email, without "@" it is a username. Usernames can't contain "@" (database CHECK).
+- Username and email are not case-sensitive at login: `admin`, `Admin` and `ADMIN` are the same account.
+  The password is case-sensitive.
+- Only admins have a username: 3 to 50 characters, letters, digits, dot, dash and underscore. It is unique without
+  looking at case, and it is shown as it was created.
+
+`POST /api/admin/auth/mfa` with `{ "mfaToken", "code" }` returns:
+
+```json
+{
+  "accessToken": "…",
+  "admin": {
+    "fullName": "Pon Somnang",
+    "username": "admin",
+    "roleCode": "SUPER_ADMIN",
+    "roleName": "Super Admin",
+    "avatarUrl": null,
+    "permissions": ["OVERVIEW_VIEW", "USERS_VIEW", "USERS_MANAGE", "LISTINGS_VIEW", "LISTINGS_MODERATE",
+                    "REPORTS_MANAGE", "PAYMENTS_VIEW", "PAYMENTS_MANAGE", "SETTINGS_MANAGE", "ADMINS_MANAGE"]
+  }
+}
+```
+
+- `roleCode` is `users.admin_role_code`, `roleName` is `admin_roles.name`, `permissions` come from `admin_role_permissions`.
+- The web uses `permissions` only to hide menu items and buttons. The backend always checks the permission again.
+- The access token lives 60 minutes. It carries the role and the permissions, so a role change works from the next login.
 
 `POST /api/admin/auth/mfa/resend` with `{ "mfaToken" }` returns `{ "expiresIn": 300, "resendAfter": 60 }`.
 It sends a **new code** and gives **a new 5 minutes**: the same `mfaToken` is valid for 5 more minutes, and the wrong
@@ -237,18 +277,57 @@ Rules:
   (seconds).
 - There is no password lockout for the MVP.
 - The access token and the `mfaToken` stay in memory only.
-- A request that carries a token and gets 401 ends the session, the web goes to `/login`. A 401 from login or mfa
-  (wrong password or code) does not.
+- A request that carries a token and gets 401 ends the session, the web goes to `/login`. A 401 or 403 from login or mfa
+  (wrong password or code, suspended or expired account) does not.
+- Account checks run in this order. Only after a correct password does the answer say more than LOGIN_INVALID:
+  1. Unknown login, wrong password, not an admin, or a DELETED account: 401 `LOGIN_INVALID`.
+  2. SUSPENDED: 403 `ACCOUNT_SUSPENDED`.
+  3. `users.account_expires_at` is in the past: 403 `ACCOUNT_EXPIRED`. Null means the account never expires.
+     A SUPER_ADMIN can never have an expiry (database CHECK).
+- `POST /api/admin/auth/mfa` runs the account checks again, in case the account changed after the password step.
+  SUSPENDED gives 403 `ACCOUNT_SUSPENDED` and expired gives 403 `ACCOUNT_EXPIRED`, the same as login.
+- At the mfa step, an account that was DELETED or is no longer an admin gives 401 `MFA_EXPIRED`. The web goes back
+  to login, and login then answers `LOGIN_INVALID` by itself.
 
 | `code` | Status | When |
 |---|---|---|
-| LOGIN_INVALID | 401 | Wrong email or password, or the account is not an admin or is suspended. One message for all, so nobody can check which emails exist. |
+| LOGIN_INVALID | 401 | Unknown username or email, wrong password, not an admin, or a deleted account. One message for all, so nobody can check which accounts exist. |
+| ACCOUNT_SUSPENDED | 403 | Correct password (or code), but the account is suspended. |
+| ACCOUNT_EXPIRED | 403 | Correct password (or code), but the account is past `account_expires_at`. |
 | MFA_INVALID | 401 | Wrong code. `attemptsLeft` says how many tries remain. |
 | MFA_LOCKED | 401 | 5 wrong tries, the code is dead. Ask for a new code. |
-| MFA_EXPIRED | 401 | `mfaToken` or code is older than 5 minutes. Go back to login. |
-| MFA_RESEND_TOO_SOON | 429 | Resend before 60 seconds. |
+| MFA_EXPIRED | 401 | `mfaToken` or code is older than 5 minutes, or the account was deleted or is no longer an admin. Go back to login. |
+| MFA_RESEND_TOO_SOON | 429 | Resend before 60 seconds. The `Retry-After` header has the seconds to wait. |
 | TOKEN_EXPIRED | 401 | P2: the access token ran out, the web asks for a new one with refresh. Not used yet. |
 | NETWORK | none | Not from the server. The web uses it when it cannot reach the Gateway. |
+
+### Admin roles and permissions
+
+Every admin has one role (`users.admin_role_code` -> `admin_roles`). The permissions of a role are in `admin_role_permissions`.
+
+| Permission | Allows |
+|---|---|
+| OVERVIEW_VIEW | See the Overview page |
+| USERS_VIEW | See the Users page |
+| USERS_MANAGE | Suspend and reactivate users |
+| LISTINGS_VIEW | See the Listings page |
+| LISTINGS_MODERATE | Approve, reject and pause listings |
+| REPORTS_MANAGE | Handle reports |
+| PAYMENTS_VIEW | See payments and invoices |
+| PAYMENTS_MANAGE | Fix payments by hand |
+| SETTINGS_MANAGE | Change system settings |
+| ADMINS_MANAGE | Create and edit admin accounts and roles |
+
+Default roles (seeded by the database):
+
+| `roleCode` | `roleName` | Permissions |
+|---|---|---|
+| SUPER_ADMIN | Super Admin | all. A system role, it can't be edited or deleted. |
+| MODERATOR | Moderator | OVERVIEW_VIEW, USERS_VIEW, LISTINGS_VIEW, LISTINGS_MODERATE, REPORTS_MANAGE |
+| SUPPORT | Support | OVERVIEW_VIEW, USERS_VIEW, USERS_MANAGE, LISTINGS_VIEW |
+| FINANCE | Finance | OVERVIEW_VIEW, USERS_VIEW, PAYMENTS_VIEW, PAYMENTS_MANAGE |
+
+A request without the needed permission gets 403 `FORBIDDEN`.
 
 ### Refresh and logout (P2, not built yet)
 
@@ -310,7 +389,7 @@ Fields:
     (reports on a listing are not counted in the MVP, that is P2)
   - else VERIFIED: `users.phone_verified` is true
   - else UNVERIFIED
-- `plan` is the latest subscription of the user (`subscriptions`, newest `created_at`) joined to `plans`. `null` when the user has none
+- `plan` is the owner's subscription (one row per owner in `subscriptions`) joined to `plans`. `null` when the user has none
   (tenants and admins).
   - `code` is `subscriptions.plan_code`, `name` is `plans.name`, `status` is `subscriptions.status`
     (TRIALING, ACTIVE, PAST_DUE, CANCELLED, EXPIRED), `endsAt` is `current_period_end`, `graceUntil` is `grace_until`
@@ -371,7 +450,7 @@ An admin can only set `ACTIVE` or `SUSPENDED`. Backend writes one row in `audit_
 
 Backend rules when a user is suspended:
 
-- The user cannot log in (the login answers 403 `ACCOUNT_SUSPENDED`) and all their refresh tokens are revoked
+- The user cannot log in (after a correct password the login answers 403 `ACCOUNT_SUSPENDED`) and all their refresh tokens are revoked
   (`refresh_tokens.revoked_at`) in the same transaction. An access token that is already out works until it expires.
 - Listings of a suspended owner are hidden from tenants. P2, **required before real launch**.
 - Telling the user about the suspension (notification or email). P2.
@@ -553,7 +632,7 @@ Which action is allowed for which status:
 | The user is not an ADMIN | 403 `FORBIDDEN` |
 | The listing does not exist | 404 `LISTING_NOT_FOUND` |
 | The action is not allowed for the current status (also when another admin already handled it) | 409 `STATUS_INVALID` |
-| APPROVE on PAUSED and the owner's latest subscription is EXPIRED (or CANCELLED and its period has ended) | 409 `OWNER_PLAN_EXPIRED` |
+| APPROVE on PAUSED and the owner's subscription is EXPIRED (or CANCELLED and its period has ended) | 409 `OWNER_PLAN_EXPIRED` |
 | APPROVE (publish or reactivate) and the owner is SUSPENDED | 409 `OWNER_SUSPENDED` |
 
 On the 409 `STATUS_INVALID` the web reloads the row and says the listing was already reviewed.

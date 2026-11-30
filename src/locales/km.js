@@ -75,6 +75,8 @@ export default {
 
   'placeholder.body': 'ទំព័រនេះនឹងបង្កើតក្នុង {task}។',
   'placeholder.later': 'កិច្ចការពេលក្រោយ',
+  'noPermission.title': 'គ្មានសិទ្ធិ',
+  'noPermission.body': 'អ្នកមិនមានសិទ្ធិបើកទំព័រនេះទេ។',
 
   'login.title': 'ចូល JulNow Admin',
   'login.subtitle': 'បញ្ចូលឈ្មោះអ្នកប្រើ ឬ Email និងពាក្យសម្ងាត់។',
@@ -84,6 +86,7 @@ export default {
   'login.error.invalid': 'ព័ត៌មានចូលមិនត្រឹមត្រូវ។',
   'login.error.suspended': 'គណនីនេះត្រូវបានផ្អាក។',
   'login.error.expired': 'គណនីនេះផុតកំណត់ហើយ។',
+  'login.sessionExpired': 'Session ផុតកំណត់។ សូមចូលម្តងទៀត។',
   'login.showPassword': 'បង្ហាញពាក្យសម្ងាត់',
   'login.hidePassword': 'លាក់ពាក្យសម្ងាត់',
   'login.support': 'ចូលមិនបាន? ទាក់ទងផ្នែក IT',

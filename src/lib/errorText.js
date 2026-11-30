@@ -22,6 +22,8 @@ export function errorText(error, t) {
       return t('users.error.forbidden')
     case 'USER_NOT_FOUND':
       return t('users.error.notFound')
+    case 'SESSION_EXPIRED':
+      return t('login.sessionExpired')
     case 'UNAUTHORIZED':
       return t('error.unauthorized')
     case 'VALIDATION_FAILED':

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import AdminLayout from './components/layout/AdminLayout'
 import RequireAuth from './components/RequireAuth'
+import RequirePermission from './components/RequirePermission'
 import LoginPage from './pages/login/LoginPage'
 import MfaPage from './pages/login/MfaPage'
 import ListingsPage from './pages/listings/ListingsPage'
@@ -19,13 +20,45 @@ export default function App() {
       <Route path="/login/verify" element={<MfaPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<AdminLayout />}>
-          <Route index element={<OverviewPage />} />
-          <Route path="users" element={<UsersPage />} />
-          <Route path="listings" element={<ListingsPage />} />
-          <Route path="subscriptions" element={<PlaceholderPage titleKey="nav.subscriptions" />} />
-          <Route path="reports" element={<PlaceholderPage titleKey="nav.reports" task="T61" />} />
-          <Route path="analytics" element={<PlaceholderPage titleKey="nav.analytics" />} />
-          <Route path="settings" element={<PlaceholderPage titleKey="nav.settings" />} />
+          {/* The permissions must match the menu in Sidebar.jsx */}
+          <Route index element={<RequirePermission permission="OVERVIEW_VIEW"><OverviewPage /></RequirePermission>} />
+          <Route path="users" element={<RequirePermission permission="USERS_VIEW"><UsersPage /></RequirePermission>} />
+          <Route
+            path="listings"
+            element={<RequirePermission permission="LISTINGS_VIEW"><ListingsPage /></RequirePermission>}
+          />
+          <Route
+            path="subscriptions"
+            element={
+              <RequirePermission permission="PAYMENTS_VIEW">
+                <PlaceholderPage titleKey="nav.subscriptions" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="reports"
+            element={
+              <RequirePermission permission="REPORTS_MANAGE">
+                <PlaceholderPage titleKey="nav.reports" task="T61" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="analytics"
+            element={
+              <RequirePermission permission="OVERVIEW_VIEW">
+                <PlaceholderPage titleKey="nav.analytics" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <RequirePermission permission="SETTINGS_MANAGE">
+                <PlaceholderPage titleKey="nav.settings" />
+              </RequirePermission>
+            }
+          />
           {ComponentsDemo && (
             <Route
               path="dev/components"

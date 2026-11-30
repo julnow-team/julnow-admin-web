@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { CircleAlert } from 'lucide-react'
 import Button from '../../components/Button'
@@ -23,6 +23,13 @@ export default function LoginPage() {
 
   // The page the admin wanted before the login (see RequireAuth)
   const from = location.state?.from ?? '/'
+
+  // Show the message once: remove the code from the history, so F5 does not show it again
+  useEffect(() => {
+    if (location.state?.errorCode) {
+      navigate(location.pathname, { replace: true, state: { from: location.state.from } })
+    }
+  }, [location, navigate])
 
   if (isLoggedIn) return <Navigate to={from} replace />
 

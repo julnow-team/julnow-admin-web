@@ -6,6 +6,7 @@ import SegmentedControl from '../../components/SegmentedControl'
 import Select from '../../components/Select'
 import Table from '../../components/Table'
 import { formatDate, formatNumber } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import { BillingBadge, PlanCell, StatusBadge, TrustBadge, UserCell } from './UserCells'
 import { BILLINGS, PLANS, ROLES, STATUSES, TRUSTS } from './useUserFilters'
@@ -14,6 +15,7 @@ export const PAGE_SIZE = 10
 
 export default function UsersTable({ users, stats, filters, search, onSearch, onFilter, onPage, onReset, onView, onStatus }) {
   const { t } = useI18n()
+  const { can } = useAuth()
 
   // The tab counts are for all users, they do not follow the other filters
   const totals = stats.data
@@ -46,10 +48,11 @@ export default function UsersTable({ users, stats, filters, search, onSearch, on
     )
   }
 
-  // Admins are not suspended from this screen, they only have View details
+  // Admins are not suspended from this screen, they only have View details.
+  // Without USERS_MANAGE there is only View details too.
   function rowItems(user) {
     const items = [{ label: t('users.view'), onClick: () => onView(user) }]
-    if (user.role === 'ADMIN') return items
+    if (user.role === 'ADMIN' || !can('USERS_MANAGE')) return items
     if (user.status === 'SUSPENDED') return [...items, { label: t('users.reactivate'), onClick: () => onStatus(user, 'ACTIVE') }]
     return [...items, { label: t('users.suspend'), onClick: () => onStatus(user, 'SUSPENDED') }]
   }

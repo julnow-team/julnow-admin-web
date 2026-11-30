@@ -75,6 +75,8 @@ export default {
 
   'placeholder.body': 'This page is built in {task}.',
   'placeholder.later': 'a later task',
+  'noPermission.title': 'No permission',
+  'noPermission.body': 'You do not have permission to open this page.',
 
   'login.title': 'Log in to JulNow Admin',
   'login.subtitle': 'Enter your username or email and password to continue.',
@@ -84,6 +86,7 @@ export default {
   'login.error.invalid': 'Wrong username, email or password.',
   'login.error.suspended': 'This account is suspended.',
   'login.error.expired': 'This account has expired.',
+  'login.sessionExpired': 'Session expired, please log in again.',
   'login.showPassword': 'Show password',
   'login.hidePassword': 'Hide password',
   'login.support': 'Trouble logging in? Contact IT support',

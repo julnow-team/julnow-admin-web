@@ -7,6 +7,7 @@ import SegmentedControl from '../../components/SegmentedControl'
 import Select from '../../components/Select'
 import Table from '../../components/Table'
 import { formatDate, formatNumber } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import { actionName, actionsFor } from './listingActions'
 import { CategoryTag, FlagBadges, ListingCell, OwnerCell, PriceCell, StatusBadge } from './ListingCells'
@@ -16,6 +17,7 @@ export const PAGE_SIZE = 10
 
 export default function ListingsTable({ listings, stats, filters, search, onSearch, onFilter, onPage, onReset, onView, onAction }) {
   const { t } = useI18n()
+  const { can } = useAuth()
 
   // The tab counts are for all listings, they do not follow the other filters
   const byStatus = stats.data?.byStatus
@@ -31,11 +33,12 @@ export default function ListingsTable({ listings, stats, filters, search, onSear
     ...CATEGORIES.map((category) => ({ value: category, label: t(`listings.category.${category}`) })),
   ]
 
-  // View details first, then the actions that fit the status
+  // View details first, then the actions that fit the status (only with LISTINGS_MODERATE)
   function rowItems(listing) {
+    const actions = can('LISTINGS_MODERATE') ? actionsFor(listing.status) : []
     return [
       { label: t('listings.viewDetails'), onClick: () => onView(listing.id) },
-      ...actionsFor(listing.status).map((action) => ({
+      ...actions.map((action) => ({
         label: t(`listings.do.${actionName(listing.status, action)}`),
         onClick: () => onAction(listing, action),
       })),

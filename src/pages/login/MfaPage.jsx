@@ -15,6 +15,7 @@ const CODE_LENGTH = 6
 // admin@julnow.com -> a••••@julnow.com
 function maskEmail(email) {
   const [name, domain] = email.split('@')
+  if (!name || !domain) return email
   return `${name[0]}••••@${domain}`
 }
 

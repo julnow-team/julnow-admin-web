@@ -22,7 +22,7 @@ function codeTimes(result) {
 export function AuthProvider({ children }) {
   // { accessToken, admin } when logged in, otherwise null
   const [session, setSession] = useState(loadSession)
-  // After the password is accepted: { mfaToken, email, from, expiresAt, resendAt }
+  // After the password is accepted: { mfaToken, login, from, expiresAt, resendAt }
   const [pendingMfa, setPendingMfa] = useState(null)
 
   // A 401 on a logged in request ends the session (the api client already cleared the storage).
@@ -32,10 +32,11 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null)
   }, [])
 
-  // `from` is the page the admin wanted before the login, we go back there after the code
-  const login = useCallback(async ({ email, password, from }) => {
-    const result = await loginRequest({ email, password })
-    setPendingMfa({ mfaToken: result.mfaToken, email, from, ...codeTimes(result) })
+  // `loginName` is the username or email. `from` is the page the admin wanted before the login,
+  // we go back there after the code.
+  const login = useCallback(async ({ loginName, password, from }) => {
+    const result = await loginRequest({ login: loginName, password })
+    setPendingMfa({ mfaToken: result.mfaToken, login: loginName, from, ...codeTimes(result) })
   }, [])
 
   const verify = useCallback(

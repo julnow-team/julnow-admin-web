@@ -15,10 +15,11 @@ export default function LoginPage() {
   const { isLoggedIn, login } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const [loginName, setLoginName] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  // The MFA page sends the admin back here with a code, like MFA_EXPIRED
+  const [error, setError] = useState(() => (location.state?.errorCode ? { code: location.state.errorCode } : null))
 
   // The page the admin wanted before the login (see RequireAuth)
   const from = location.state?.from ?? '/'
@@ -31,7 +32,7 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      await login({ email, password, from })
+      await login({ loginName: loginName.trim(), password, from })
       navigate('/login/verify')
     } catch (problem) {
       setError(problem)
@@ -40,7 +41,7 @@ export default function LoginPage() {
     }
   }
 
-  // A wrong email or password is shown on both fields, the server does not say which one
+  // A wrong login or password is shown on both fields, the server does not say which one
   const wrongLogin = error?.code === 'LOGIN_INVALID'
 
   return (
@@ -50,14 +51,14 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <FormField
-          label={t('login.email')}
-          type="email"
+          label={t('login.account')}
           required
           autoComplete="username"
-          value={email}
+          autoCapitalize="none"
+          spellCheck={false}
+          value={loginName}
           invalid={wrongLogin}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="admin@julnow.com"
+          onChange={(event) => setLoginName(event.target.value)}
         />
         <PasswordField
           label={t('login.password')}

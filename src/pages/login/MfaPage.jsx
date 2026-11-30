@@ -13,9 +13,8 @@ import { formatClock, useCountdown } from '../../lib/useCountdown'
 const CODE_LENGTH = 6
 
 // admin@julnow.com -> a••••@julnow.com
-function maskEmail(email = '') {
+function maskEmail(email) {
   const [name, domain] = email.split('@')
-  if (!domain) return email
   return `${name[0]}••••@${domain}`
 }
 
@@ -48,6 +47,11 @@ export default function MfaPage() {
     try {
       await verify(code)
     } catch (problem) {
+      // The mfaToken is dead, start again from the login
+      if (problem.code === 'MFA_EXPIRED') {
+        backToLogin('MFA_EXPIRED')
+        return
+      }
       setError(problem)
       setCode('')
       setLoading(false)
@@ -63,22 +67,25 @@ export default function MfaPage() {
       setCode('')
       focusCode()
     } catch (problem) {
-      setError(problem)
+      if (problem.code === 'MFA_EXPIRED') backToLogin('MFA_EXPIRED')
+      else setError(problem)
     } finally {
       setResending(false)
     }
   }
 
-  function handleBack() {
+  // errorCode is shown on the login page
+  function backToLogin(errorCode) {
+    const { from } = pendingMfa
     cancelLogin()
-    navigate('/login')
+    navigate('/login', { replace: Boolean(errorCode), state: { from, errorCode } })
   }
 
   const wrongCode = error?.code === 'MFA_INVALID' || error?.code === 'MFA_LOCKED'
 
   return (
     <AuthLayout cardClassName="w-120 p-8">
-      <Button variant="link" size="sm" icon={ArrowLeft} onClick={handleBack} className="-ml-3">
+      <Button variant="link" size="sm" icon={ArrowLeft} onClick={() => backToLogin()} className="-ml-3">
         {t('mfa.back')}
       </Button>
       <h1 className="mt-2 text-2xl font-bold text-ink">{t('mfa.title')}</h1>
@@ -91,7 +98,9 @@ export default function MfaPage() {
         <div className="min-w-0 flex-1">
           <p className="text-sm break-words text-ink-soft">{t('mfa.method')}</p>
           <p className="text-xs tracking-[0.01em] break-words text-ink-soft">
-            {t('mfa.sentTo', { email: maskEmail(pendingMfa.email) })}
+            {pendingMfa.login.includes('@')
+              ? t('mfa.sentTo', { email: maskEmail(pendingMfa.login) })
+              : t('mfa.sentToAccount')}
           </p>
         </div>
         <p className="shrink-0 rounded-full bg-canvas px-2.5 py-1 text-xs tracking-[0.01em] text-ink-soft">

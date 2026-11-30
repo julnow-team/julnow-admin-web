@@ -13,7 +13,7 @@ npm run build    # must pass before a PR
 
 ## Folders
 
-- `src/api/` calls to the Gateway. Until the backend APIs exist, these return mock data with the same shape as the real API. Pages never hold mock data. Mock data lives in `src/api/mock/`, switched by `VITE_USE_MOCK`.
+- `src/api/` calls to the Gateway. Pages whose backend API does not exist yet return mock data with the same shape as the real API. Pages never hold mock data. Mock data lives in `src/api/mock/`, switched by `VITE_USE_MOCK`. The login and `/api/admin/me` always use the real API.
 - `docs/api-contract.md` the endpoints and shapes. `docs/TEAM-GUIDE.md` the steps to build a screen. Pages load data with `useApi` (`src/lib/useApi.js`).
 - `src/components/` shared UI. `layout/` has Sidebar, TopBar, AdminLayout.
 - `src/pages/<screen>/` one folder per screen.
@@ -30,7 +30,7 @@ npm run build    # must pass before a PR
 - Every text the user sees goes through `t('key')` and the key is added to both `en.js` and `km.js`.
 - Icons: `lucide-react` (same set as the Figma icons, which are Feather).
 - Function components only. Start simple; add state only when needed.
-- Login token: access token in memory, never in localStorage. Theme and language may use localStorage.
+- Login session: `{ accessToken, admin }` in sessionStorage (`src/lib/session.js`), never in localStorage. Theme and language may use localStorage.
 - Follow the existing code style in this repo.
 
 ## Code and docs rules

@@ -79,7 +79,7 @@ async function request(path, options = {}) {
       clearSession()
       unauthorizedHandler?.()
     }
-    if (response.status === 403 && error.code === 'FORBIDDEN' && token && !options.method) {
+    if (response.status === 403 && error.code === 'FORBIDDEN' && token && (options.method ?? 'GET') === 'GET') {
       forbiddenHandler?.(error)
     }
     throw error

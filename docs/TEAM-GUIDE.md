@@ -25,7 +25,8 @@ page  ->  useApi(getUsers, filters)  ->  src/api/users.js  ->  mock  or  Gateway
 5. **Page.** Create `src/pages/users/UsersPage.jsx`. Use `useApi(getUsers, { page, q, status })`.
    While there is no data show `<PageStatus error={error} onRetry={reload} />`.
    Build the layout from the Figma node in `CLAUDE.md`.
-6. **Route.** Replace the `PlaceholderPage` in `src/App.jsx`.
+6. **Route.** Replace the `PlaceholderPage` in `src/App.jsx`, inside its `RequirePermission`. Hide buttons the admin
+   can't use with `can('USERS_MANAGE')` from `useAuth()`.
 7. **Contract status.** Mark the endpoint "done" in the status table of `docs/api-contract.md`.
 8. **Check.** `npm run lint` and `npm run build` must pass. Test the page in light and dark mode, English and Khmer.
 
@@ -38,39 +39,38 @@ page  ->  useApi(getUsers, filters)  ->  src/api/users.js  ->  mock  or  Gateway
 - Comments: only short and simple, where the code is not obvious.
 - Keep a page small. If it grows past about 150 lines, move a part into its own component.
 
-## Login in mock mode
+## Login
 
-The admin pages need a login. In mock mode (`VITE_USE_MOCK=true`) use these test accounts.
-They all use the password `Admin@123`.
+The login always uses the real API, also when `VITE_USE_MOCK=true`. Start Postgres, auth-service (8081) and the
+Gateway (8090) first, then `npm run dev`. Start auth-service with `.\gradlew.bat bootRun`, it sets the `dev` profile.
 
-| Email | What happens |
-|---|---|
-| `admin@julnow.com` | Works. After the password, type the code `123456`. |
-| `expired@julnow.com` | The password works, but the code is always "expired". |
-| `network@julnow.com` | The login call fails like a lost connection. |
-| any other email, or a wrong password | "Wrong email or password" |
+- Log in with your dev admin, by username or email. The password is case-sensitive, the username is not.
+- The code is not emailed in dev. With the `dev` profile auth-service writes a new random code to its log:
+  `OTP for <email>: <code>`.
+- The session is kept in `sessionStorage` (`src/lib/session.js`). F5 keeps you logged in, closing the tab logs you out.
+- The token lives 60 minutes. After that the next request sends you to the login with "Session expired".
 
-Cases to try on the code screen (use `admin@julnow.com`):
+Cases to try on the code screen:
 
 | Do this | You get |
 |---|---|
 | Type a wrong code | "Tries left": 4, then 3, 2, 1 |
-| A 5th wrong code | The code is dead (locked). Even `123456` is refused. |
+| A 5th wrong code | The code is dead (locked). Ask for a new code. |
 | Ask for a new code at once | "Please wait N seconds" (you must wait 60 seconds) |
 | Ask for a new code after 60 seconds | A new code and a new 5 minutes. The wrong tries start from zero. |
+| Wait more than 5 minutes, then verify | Back to the login with "This code has expired" |
 | Open `/users` before you log in | You go to the login, and after the code you come back to `/users`. |
 
-Where the data lives: the code is `src/api/mock/auth.js`. The login is only in memory, so a reload logs you out.
-To save you from logging in again after every reload, `npm run dev` keeps the login in `sessionStorage` (this tab only,
-see `src/lib/devSession.js`). It is not in a production build. To test the login screens, set
-`VITE_DEV_KEEP_SESSION=false` in `.env.local` and restart `npm run dev`.
+Menus and buttons follow `admin.permissions` (see "Admin roles and permissions" in `docs/api-contract.md`).
+A page opened by URL without the permission shows "No permission".
 
 ## When the backend is ready
 
 1. Set `VITE_USE_MOCK=false` in `.env.local`, start the Gateway and open the page.
 2. If the real response is different, the backend fixes it to match `docs/api-contract.md`
    (or both sides agree and change the file, the mock and the page together).
-3. When every endpoint works, delete `src/api/mock/` and the `USE_MOCK` lines.
+3. When the endpoint works, delete its mock and its `USE_MOCK` line in the same PR, and change the Mock column in
+   `docs/api-contract.md`. `VITE_USE_MOCK` goes away when the last mock is gone.
 
 ## Git (one task = one branch = one PR)
 

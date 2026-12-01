@@ -32,6 +32,11 @@ Example numbers come from the Figma Overview screen.
 - Stats endpoints take `range` = `7d`, `30d` or `90d` (default `30d`). The backend may support only `30d` at first.
   The response says which range was used, in `range`.
 - The backend never sends sentences for the screen. It sends codes and numbers, the web writes the text with `t()` (English and Khmer).
+- Two kinds of text, one rule for the team:
+  - Fixed system values (statuses, price units, roles, error codes) are sent as codes only. Web and mobile translate them with `t()`.
+  - Master data that admins manage (categories, subcategories, later amenities and similar lists) has a stable `code` and a
+    translation table in the database, one row per language. The backend sends the name in the language of the request
+    (see Categories). Filters, logic and URLs always use the `code` (or the id), never the name.
 
 ## Gateway routes
 
@@ -39,6 +44,7 @@ Example numbers come from the Figma Overview screen.
 |---|---|
 | `/api/admin/auth/**`, `/api/admin/users/**`, `/api/admin/me` | auth-service (8081) |
 | `/api/admin/listings/**` | listing-service (8082) |
+| `/api/categories` | listing-service (8082) |
 | `/api/admin/bookings/**` | booking-service (8083) |
 | `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
 
@@ -48,7 +54,7 @@ The Gateway only routes and checks the JWT. It does not collect data from the se
 
 | Paths | Token |
 |---|---|
-| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
+| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `GET /api/categories`, `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
 | Every other `/api/admin/**` | Needed. No token or a bad token: 401 `UNAUTHORIZED`. A valid token that is not ADMIN: 403 `FORBIDDEN`. |
 | All other paths (mobile: `/api/auth/**`, `/api/listings/**`, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
 
@@ -99,6 +105,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/listings | T38 | P1 | done | not started |
 | GET /api/admin/listings/{id} | T38 | P1 | done | not started |
 | POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
+| GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -767,6 +774,54 @@ English default and the app does not use it.
 | LISTING_REACTIVATED | An admin reactivates a paused listing | empty |
 
 No email and no push message in the MVP. The owner sees the notification in the app.
+
+## Categories (mobile and web)
+
+The list of categories and their subcategories (the category cards in the app, the filter and the "new listing" form).
+The data lives in listing-service (tables `categories`, `subcategories` and one translation table for each).
+
+### GET /api/categories
+
+- Public. The `Authorization` header is ignored. No token, an expired token or a bad token all give 200, never 401.
+- Language comes from the `Accept-Language` header. Version 1 supports `en` and `km`. Any other language, or no header,
+  gives `en`. (Chinese `zh` comes later.)
+- Every category and subcategory has an English name. If a name is missing in the requested language, the backend
+  sends the English one, so `name` is never empty.
+- Only active rows (`is_active = true`), ordered by `sort_order`. Subcategories are ordered the same way inside their category.
+- No paging: the list is small.
+
+```json
+[
+  {
+    "code": "RENTAL",
+    "name": "ជួល",
+    "imageUrl": null,
+    "subcategories": [
+      { "code": "ROOM", "name": "បន្ទប់", "defaultPriceUnit": "MONTH" },
+      { "code": "CONDO", "name": "ខុនដូ", "defaultPriceUnit": "MONTH" },
+      { "code": "APARTMENT", "name": "អាផាតមិន", "defaultPriceUnit": "MONTH" }
+    ]
+  }
+]
+```
+
+| Field | Notes |
+|---|---|
+| `code` | Stable UPPER_SNAKE text. The app and the other endpoints (for example the `category` filter) use it. The list can grow, so the app must not depend on a fixed list. |
+| `name` | Text for the screen in the requested language. Show it as it is, do not use it for logic. |
+| `imageUrl` | Category image, or `null`. When it is `null` the app shows its own default image for the `code`. |
+| `defaultPriceUnit` | `HOUR`, `DAY`, `NIGHT` or `MONTH`. The price unit the listing form starts with. The app translates it with `t()`. |
+
+Seed at the start (names are a draft, the team checks the Khmer text before the merge):
+
+| Category | Subcategories (`defaultPriceUnit`) |
+|---|---|
+| RENTAL | ROOM, CONDO, APARTMENT (MONTH) |
+| STAY | HOTEL, RESORT, VILLA (NIGHT) |
+| TRAVEL | MOTO, CAR, BIKE (DAY) |
+
+The subcategory list can change and grow. A listing keeps the subcategory by id, so a new row needs no code change in the apps.
+Admin screens to add or edit categories, subcategories, names and images come later (`GET /api/admin/categories` with all languages).
 
 ## Payment (owner subscriptions)
 

@@ -4,6 +4,10 @@ export function errorText(error, t) {
   switch (error.code) {
     case 'LOGIN_INVALID':
       return t('login.error.invalid')
+    case 'ACCOUNT_SUSPENDED':
+      return t('login.error.suspended')
+    case 'ACCOUNT_EXPIRED':
+      return t('login.error.expired')
     case 'MFA_INVALID':
       return t('mfa.error.invalid', { count: error.attemptsLeft })
     case 'MFA_LOCKED':
@@ -18,6 +22,14 @@ export function errorText(error, t) {
       return t('users.error.forbidden')
     case 'USER_NOT_FOUND':
       return t('users.error.notFound')
+    case 'SESSION_EXPIRED':
+      return t('login.sessionExpired')
+    case 'UNAUTHORIZED':
+      return t('error.unauthorized')
+    case 'VALIDATION_FAILED':
+      return t('error.validation')
+    case 'INTERNAL_ERROR':
+      return t('error.server')
     case 'NETWORK':
       return t('error.network')
     default:

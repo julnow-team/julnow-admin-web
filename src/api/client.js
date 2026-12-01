@@ -1,14 +1,12 @@
+import { clearSession, loadSession } from '../lib/session'
+
 const baseUrl = import.meta.env.VITE_API_URL
 
 // true = api files return mock data. Set VITE_USE_MOCK=false to call the Gateway.
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
-// Kept in memory only, never in localStorage
-let accessToken = null
-
-export function setAccessToken(token) {
-  accessToken = token
-}
+// The login steps. They are public, so they never send the token and their 401 never ends the session.
+const LOGIN_PATHS = ['/api/admin/auth/login', '/api/admin/auth/mfa', '/api/admin/auth/mfa/resend']
 
 // The auth state (src/lib/auth.jsx) sets this. It is called when a logged in request gets 401,
 // so the session ends and the router sends the admin to /login, without reloading the page.
@@ -16,6 +14,14 @@ let unauthorizedHandler = null
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler
+}
+
+// The admin layout sets this to show a short message when loading data answers 403 FORBIDDEN.
+// Only for GET: dialogs that save something show their own message.
+let forbiddenHandler = null
+
+export function setForbiddenHandler(handler) {
+  forbiddenHandler = handler
 }
 
 // An error from the API, or from the network. The page chooses the message from `code`
@@ -31,8 +37,17 @@ export class ApiError extends Error {
   }
 }
 
+// Some answers have no code, like the Gateway 503 when a service is not running
+function codeFromStatus(status) {
+  if (status === 401) return 'UNAUTHORIZED'
+  if (status === 403) return 'FORBIDDEN'
+  if (status >= 500) return 'INTERNAL_ERROR'
+  return 'UNKNOWN'
+}
+
 async function request(path, options = {}) {
-  const hadToken = Boolean(accessToken)
+  const isLogin = LOGIN_PATHS.includes(path)
+  const token = isLogin ? null : loadSession()?.accessToken
   let response
 
   try {
@@ -40,7 +55,7 @@ async function request(path, options = {}) {
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+        ...(token && { Authorization: `Bearer ${token}` }),
         ...options.headers,
       },
     })
@@ -52,17 +67,20 @@ async function request(path, options = {}) {
     const problem = await response.json().catch(() => ({}))
     const error = new ApiError({
       status: response.status,
-      code: problem.code,
+      code: problem.code ?? codeFromStatus(response.status),
       detail: problem.detail,
       attemptsLeft: problem.attemptsLeft,
       retryAfter: Number(response.headers.get('Retry-After')) || undefined,
     })
 
-    // 401 means the session ended only when the request carried a token.
-    // Login and MFA also answer 401 for a wrong password or code, and that is not the end of a session.
-    if (response.status === 401 && hadToken) {
-      setAccessToken(null)
+    // 401 ends the session only when the request carried a token.
+    // Skip it when the admin already logged out or logged in again while this request was running.
+    if (response.status === 401 && token && loadSession()?.accessToken === token) {
+      clearSession()
       unauthorizedHandler?.()
+    }
+    if (response.status === 403 && error.code === 'FORBIDDEN' && token && (options.method ?? 'GET') === 'GET') {
+      forbiddenHandler?.(error)
     }
     throw error
   }

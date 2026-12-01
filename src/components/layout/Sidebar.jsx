@@ -1,19 +1,21 @@
 import { NavLink } from 'react-router-dom'
 import { ChartNoAxesColumn, CreditCard, House, LayoutGrid, LogOut, Settings, Shield, Users } from 'lucide-react'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import Avatar from '../Avatar'
 import Logo from '../Logo'
 
+// `permission` must match the route in App.jsx. An item is hidden when the admin does not have it.
 const MAIN_ITEMS = [
-  { to: '/', labelKey: 'nav.overview', icon: LayoutGrid, end: true },
-  { to: '/users', labelKey: 'nav.users', icon: Users },
-  { to: '/listings', labelKey: 'nav.listings', icon: House, countKey: 'flaggedListings' },
-  { to: '/subscriptions', labelKey: 'nav.subscriptions', icon: CreditCard },
-  { to: '/reports', labelKey: 'nav.reports', icon: Shield, countKey: 'openCases' },
-  { to: '/analytics', labelKey: 'nav.analytics', icon: ChartNoAxesColumn },
+  { to: '/', labelKey: 'nav.overview', icon: LayoutGrid, end: true, permission: 'OVERVIEW_VIEW' },
+  { to: '/users', labelKey: 'nav.users', icon: Users, permission: 'USERS_VIEW' },
+  { to: '/listings', labelKey: 'nav.listings', icon: House, countKey: 'flaggedListings', permission: 'LISTINGS_VIEW' },
+  { to: '/subscriptions', labelKey: 'nav.subscriptions', icon: CreditCard, permission: 'PAYMENTS_VIEW' },
+  { to: '/reports', labelKey: 'nav.reports', icon: Shield, countKey: 'openCases', permission: 'REPORTS_MANAGE' },
+  { to: '/analytics', labelKey: 'nav.analytics', icon: ChartNoAxesColumn, permission: 'OVERVIEW_VIEW' },
 ]
 
-const SYSTEM_ITEMS = [{ to: '/settings', labelKey: 'nav.settings', icon: Settings }]
+const SYSTEM_ITEMS = [{ to: '/settings', labelKey: 'nav.settings', icon: Settings, permission: 'SETTINGS_MANAGE' }]
 
 function NavItem({ item, count }) {
   const { t } = useI18n()
@@ -44,6 +46,9 @@ function SectionLabel({ children }) {
 
 export default function Sidebar({ counts, admin, onLogout }) {
   const { t } = useI18n()
+  const { can } = useAuth()
+  const mainItems = MAIN_ITEMS.filter((item) => can(item.permission))
+  const systemItems = SYSTEM_ITEMS.filter((item) => can(item.permission))
 
   return (
     <aside className="sticky top-0 flex h-screen w-[260px] shrink-0 flex-col gap-1 border-r border-line bg-surface px-4 py-5">
@@ -53,12 +58,12 @@ export default function Sidebar({ counts, admin, onLogout }) {
       </div>
 
       <SectionLabel>{t('nav.main')}</SectionLabel>
-      {MAIN_ITEMS.map((item) => (
+      {mainItems.map((item) => (
         <NavItem key={item.to} item={item} count={item.countKey ? counts[item.countKey] : 0} />
       ))}
 
-      <SectionLabel>{t('nav.system')}</SectionLabel>
-      {SYSTEM_ITEMS.map((item) => (
+      {systemItems.length > 0 && <SectionLabel>{t('nav.system')}</SectionLabel>}
+      {systemItems.map((item) => (
         <NavItem key={item.to} item={item} />
       ))}
 

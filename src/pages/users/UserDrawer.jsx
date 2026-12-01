@@ -2,6 +2,7 @@ import Avatar from '../../components/Avatar'
 import Button from '../../components/Button'
 import Drawer from '../../components/Drawer'
 import { formatDate } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import { BillingBadge, PlanCell, StatusBadge, TrustBadge } from './UserCells'
 
@@ -18,11 +19,12 @@ function Row({ label, children }) {
 // user is null while the drawer is closed.
 export default function UserDrawer({ user, onClose, onStatus }) {
   const { t } = useI18n()
+  const { can } = useAuth()
   const suspended = user?.status === 'SUSPENDED'
 
   // Admins are not suspended from this screen
   const footer =
-    user && user.role !== 'ADMIN' ? (
+    user && user.role !== 'ADMIN' && can('USERS_MANAGE') ? (
       <div className="flex justify-end">
         <Button
           variant={suspended ? 'secondary' : 'danger'}

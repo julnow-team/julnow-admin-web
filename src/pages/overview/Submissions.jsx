@@ -3,6 +3,7 @@ import Card from '../../components/Card'
 import CardHeader from '../../components/CardHeader'
 import CardStatus from '../../components/CardStatus'
 import StatTile from '../../components/StatTile'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 
 const FLAG_TONES = {
@@ -23,6 +24,7 @@ function CheckRow({ label, result, tone }) {
 
 export default function Submissions({ listings }) {
   const { t } = useI18n()
+  const { can } = useAuth()
 
   if (!listings.data) return <CardStatus title={t('overview.submissions')} sources={[listings]} />
 
@@ -48,12 +50,16 @@ export default function Submissions({ listings }) {
       ))}
 
       <div className="flex gap-2">
-        <Button variant="secondary" size="sm" to="/listings">
-          {t('overview.reviewFlagged')}
-        </Button>
-        <Button variant="link" size="sm" to="/settings">
-          {t('overview.publishingRules')}
-        </Button>
+        {can('LISTINGS_VIEW') && (
+          <Button variant="secondary" size="sm" to="/listings">
+            {t('overview.reviewFlagged')}
+          </Button>
+        )}
+        {can('SETTINGS_MANAGE') && (
+          <Button variant="link" size="sm" to="/settings">
+            {t('overview.publishingRules')}
+          </Button>
+        )}
       </div>
     </Card>
   )

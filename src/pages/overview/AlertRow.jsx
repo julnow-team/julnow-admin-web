@@ -1,10 +1,12 @@
 import { CreditCard, Flag, Shield } from 'lucide-react'
 import AlertCard from '../../components/AlertCard'
 import CardStatus from '../../components/CardStatus'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 
 export default function AlertRow({ auth, listings }) {
   const { t } = useI18n()
+  const { can } = useAuth()
   const authStats = auth.data
   const listingStats = listings.data
 
@@ -17,7 +19,7 @@ export default function AlertRow({ auth, listings }) {
           label={t('overview.paymentFailures')}
           title={t('overview.lateOwners', { count: authStats.subscriptionHealth.lateOwners })}
           note={t('overview.lateOwnersNote')}
-          to="/subscriptions"
+          to={can('PAYMENTS_VIEW') ? '/subscriptions' : undefined}
         />
       ) : (
         <CardStatus title={t('overview.paymentFailures')} sources={[auth]} className="min-h-30" />
@@ -30,7 +32,7 @@ export default function AlertRow({ auth, listings }) {
           label={t('overview.newListings')}
           title={t('overview.flaggedToday', { count: listingStats.submissions.flagged })}
           note={t('overview.flaggedNote', { total: listingStats.submissions.submitted })}
-          to="/listings"
+          to={can('LISTINGS_VIEW') ? '/listings' : undefined}
         />
       ) : (
         <CardStatus title={t('overview.newListings')} sources={[listings]} className="min-h-30" />
@@ -43,7 +45,7 @@ export default function AlertRow({ auth, listings }) {
           label={t('overview.openCases')}
           title={t('overview.openCasesCount', { count: authStats.casesFromUsers + listingStats.casesFromSystem })}
           note={t('overview.openCasesNote', { users: authStats.casesFromUsers, system: listingStats.casesFromSystem })}
-          to="/reports"
+          to={can('REPORTS_MANAGE') ? '/reports' : undefined}
         />
       ) : (
         <CardStatus title={t('overview.openCases')} sources={[auth, listings]} className="min-h-30" />

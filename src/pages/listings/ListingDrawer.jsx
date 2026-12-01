@@ -5,6 +5,7 @@ import Drawer from '../../components/Drawer'
 import PageStatus from '../../components/PageStatus'
 import Tag from '../../components/Tag'
 import { formatDate, formatMoney } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import { TrustBadge } from '../users/UserCells'
 import { actionName, actionsFor, actionVariant } from './listingActions'
@@ -141,10 +142,12 @@ function History({ history }) {
 // id is null while the drawer is closed.
 export default function ListingDrawer({ id, detail, onClose, onOpen, onAction }) {
   const { t } = useI18n()
+  const { can } = useAuth()
   const listing = detail.data
   const actions = listing ? actionsFor(listing.status) : []
 
-  const footer = listing && (
+  // Without LISTINGS_MODERATE the drawer is read only
+  const footer = listing && can('LISTINGS_MODERATE') && (
     <div className="flex flex-col gap-3">
       <p className="text-caption text-muted">{t(actions.length ? 'listings.drawer.footnote' : 'listings.drawer.final')}</p>
       {actions.length > 0 && (

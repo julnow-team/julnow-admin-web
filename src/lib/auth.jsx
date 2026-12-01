@@ -1,22 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { login as loginRequest, resendMfa, verifyMfa } from '../api/auth'
-import { setAccessToken, setUnauthorizedHandler } from '../api/client'
-import { clearDevSession, loadDevSession, saveDevSession } from './devSession'
+import { setUnauthorizedHandler } from '../api/client'
+import { getCurrentAdmin } from '../api/navigation'
+import { clearSession, loadSession, saveSession } from './session'
 
 // Who is logged in, and the MFA step between the password and the code.
-// Everything is in memory. After a reload the admin logs in again (the refresh API is P2).
+// The session is in sessionStorage (src/lib/session.js), the MFA step only in memory.
 const AuthContext = createContext(null)
 
 // Used when the server does not tell the times (seconds)
 const DEFAULT_EXPIRES_IN = 300
 const DEFAULT_RESEND_AFTER = 60
-
-function restoreSession() {
-  const saved = loadDevSession()
-  // The api client needs the token before any page asks for data, so it is set here and not in an effect
-  if (saved) setAccessToken(saved.accessToken)
-  return saved
-}
 
 // When the code ends and when a new one can be asked (timestamps in ms)
 function codeTimes(result) {
@@ -28,31 +22,57 @@ function codeTimes(result) {
 
 export function AuthProvider({ children }) {
   // { accessToken, admin } when logged in, otherwise null
-  const [session, setSession] = useState(restoreSession)
-  // After the password is accepted: { mfaToken, email, from, expiresAt, resendAt }
+  const [session, setSession] = useState(loadSession)
+  // After the password is accepted: { mfaToken, login, from, expiresAt, resendAt }
   const [pendingMfa, setPendingMfa] = useState(null)
+  // true after a 401 ended the session, the login page then says so
+  const [sessionExpired, setSessionExpired] = useState(false)
 
-  // A 401 on a logged in request ends the session. The guard in App.jsx then sends the admin to /login.
+  // A 401 on a logged in request ends the session (the api client already cleared the storage).
+  // The guard in App.jsx then sends the admin to /login.
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      clearDevSession()
+      setSessionExpired(true)
       setSession(null)
     })
     return () => setUnauthorizedHandler(null)
   }, [])
 
-  // `from` is the page the admin wanted before the login, we go back there after the code
-  const login = useCallback(async ({ email, password, from }) => {
-    const result = await loginRequest({ email, password })
-    setPendingMfa({ mfaToken: result.mfaToken, email, from, ...codeTimes(result) })
+  // With a saved session, load the admin again: the role or permissions may have changed.
+  // A 401 is handled by the api client. Other errors (no network) keep the saved admin.
+  useEffect(() => {
+    const saved = loadSession()
+    if (!saved) return
+    let ignore = false
+
+    getCurrentAdmin()
+      .then((admin) => {
+        // Skip it if the admin logged out or logged in again in the meantime
+        if (ignore || loadSession()?.accessToken !== saved.accessToken) return
+        const fresh = { accessToken: saved.accessToken, admin }
+        saveSession(fresh)
+        setSession(fresh)
+      })
+      .catch(() => {})
+
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  // `loginName` is the username or email. `from` is the page the admin wanted before the login,
+  // we go back there after the code.
+  const login = useCallback(async ({ loginName, password, from }) => {
+    const result = await loginRequest({ login: loginName, password })
+    setPendingMfa({ mfaToken: result.mfaToken, login: loginName, from, ...codeTimes(result) })
   }, [])
 
   const verify = useCallback(
     async (code) => {
       const { accessToken, admin } = await verifyMfa({ mfaToken: pendingMfa.mfaToken, code })
-      setAccessToken(accessToken)
-      saveDevSession({ accessToken, admin })
+      saveSession({ accessToken, admin })
       setSession({ accessToken, admin })
+      setSessionExpired(false)
       // The code is used up. Only `from` stays, so the MFA page knows where to go.
       setPendingMfa({ from: pendingMfa.from })
     },
@@ -76,16 +96,21 @@ export function AuthProvider({ children }) {
 
   // No API call yet, the logout API is P2
   const logout = useCallback(() => {
-    setAccessToken(null)
-    clearDevSession()
+    clearSession()
     setSession(null)
+    setSessionExpired(false)
     setPendingMfa(null)
   }, [])
+
+  // Used to hide menus and buttons. The backend checks the permission again.
+  const can = useCallback((permission) => Boolean(session?.admin.permissions?.includes(permission)), [session])
 
   const value = useMemo(
     () => ({
       isLoggedIn: session !== null,
       admin: session?.admin ?? null,
+      sessionExpired,
+      can,
       pendingMfa,
       login,
       verify,
@@ -93,7 +118,7 @@ export function AuthProvider({ children }) {
       cancelLogin,
       logout,
     }),
-    [session, pendingMfa, login, verify, resend, cancelLogin, logout],
+    [session, sessionExpired, can, pendingMfa, login, verify, resend, cancelLogin, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

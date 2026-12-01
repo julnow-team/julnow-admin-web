@@ -1,8 +1,9 @@
 # Admin API contract (draft)
 
-The Admin web is built first with mock data. This file is the agreement between the web and the backend.
+The Admin web was built first with mock data. This file is the agreement between the web and the backend.
 The mock files in `src/api/mock/` must return exactly these shapes. Backend builds the endpoints from this file.
 If a shape changes, change this file, the mock and the page in the same PR.
+Mocks are removed one by one when the real endpoint is ready, see Mock removal.
 
 Example numbers come from the Figma Overview screen.
 
@@ -21,7 +22,7 @@ Example numbers come from the Figma Overview screen.
 | `code` | Status | When |
 |---|---|---|
 | VALIDATION_FAILED | 400 | The body or a parameter is missing or wrong. |
-| UNAUTHORIZED | 401 | No token, or the token is not valid. |
+| UNAUTHORIZED | 401 | No token, the token is not valid, or the account can no longer log in. |
 | FORBIDDEN | 403 | Not allowed: the caller is not an admin, does not have the permission, or the action is blocked for this item. |
 | NOT_FOUND | 404 | The path or the item does not exist. |
 | METHOD_NOT_ALLOWED | 405 | Wrong HTTP method for this path. |
@@ -43,6 +44,36 @@ Example numbers come from the Figma Overview screen.
 
 The Gateway only routes and checks the JWT. It does not collect data from the services.
 
+### Tokens at the Gateway
+
+| Paths | Token |
+|---|---|
+| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
+| Every other `/api/admin/**` | Needed. No token or a bad token: 401 `UNAUTHORIZED`. A valid token that is not ADMIN: 403 `FORBIDDEN`. |
+| All other paths (mobile: `/api/auth/**`, `/api/listings/**`, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
+
+- The public list is `PUBLIC_PATHS` in the Gateway `SecurityConfig`. New mobile auth endpoints that work without a
+  token (OTP verify, forgot password) must be added there.
+- An expired token gives `UNAUTHORIZED` for now. `TOKEN_EXPIRED` comes with refresh (P2).
+- CORS preflight (OPTIONS) is never blocked. The `Retry-After` header is exposed to the web.
+
+### X-User-* headers
+
+Only the services read these headers. The web and the mobile app never send them.
+
+| Header | Value | Sent when |
+|---|---|---|
+| `X-User-Id` | user id (`sub` in the token) | valid token |
+| `X-User-Role` | `ADMIN`, `OWNER` or `TENANT` | valid token |
+| `X-User-Admin-Role` | `roleCode`, for example `MODERATOR` | valid admin token |
+| `X-User-Permissions` | permissions, comma separated: `OVERVIEW_VIEW,USERS_VIEW` | valid admin token |
+
+- The Gateway removes every `X-User-*` header the client sends, on every path, then sets them from the token.
+  No token means no `X-User-*` header.
+- A service trusts these headers and does not check the JWT again. It needs both `X-User-Id` and `X-User-Role`,
+  otherwise the request is anonymous.
+- In production only the Gateway port is public. In dev a direct call to 8081-8083 can fake the headers, this is accepted.
+
 ## Status
 
 Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real endpoint yet.
@@ -55,11 +86,11 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | MRR 12-month series | T50 | Later | todo | no endpoint |
 | Recent activity | T50 | Later | todo | no endpoint |
 | Export report | T50 | Later | none, the button is disabled | no endpoint |
-| GET /api/admin/me | T20 | P1 | needs update (same `admin` shape as mfa, `navigation.js`) | not started |
+| GET /api/admin/me | T21 | P1 | removed in T21 | done (T70) |
 | GET /api/admin/nav-counts | T20 | Later | done (`navigation.js`), mock only | no endpoint |
-| POST /api/admin/auth/login | T21 | P1 | needs update (`login` field, ACCOUNT_EXPIRED) | in progress (T08) |
-| POST /api/admin/auth/mfa | T21 | P1 | needs update (new `admin` shape) | in progress (T08) |
-| POST /api/admin/auth/mfa/resend | T21 | P1 | done | in progress (T08) |
+| POST /api/admin/auth/login | T21 | P1 | removed in T21 | done (T08) |
+| POST /api/admin/auth/mfa | T21 | P1 | removed in T21 | done (T08) |
+| POST /api/admin/auth/mfa/resend | T21 | P1 | removed in T21 | done (T08) |
 | POST /api/admin/auth/refresh | T21 | P2 | not built | not started |
 | POST /api/admin/auth/logout | T21 | P2 | not built | not started |
 | GET /api/admin/users | T37 | P1 | done | not started |
@@ -71,6 +102,16 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
+
+### Mock removal
+
+Mocks go away one by one. When an endpoint is built, the task that builds it also deletes its mock and changes the
+Mock column above in the same PR.
+
+- T21: login, mfa, resend and `/api/admin/me` use the real API. Their mocks are deleted.
+- Overview (T50), Users (T37) and Listings (T38) keep their mocks until their endpoints exist.
+- `nav-counts` and the "Mock only (Later)" Overview data stay mock until there is an endpoint.
+- `VITE_USE_MOCK` is removed when the last mock is gone.
 
 ## Overview (T50)
 
@@ -221,6 +262,11 @@ The web shows "2 min ago" from `at`.
 `{ "fullName", "username", "roleCode", "roleName", "avatarUrl", "permissions" }`.
 Every admin has an `admin_role_code` (database CHECK).
 
+- The admin is loaded fresh from the database, so the web shows a role or permission change at once. The backend
+  checks still use the token (`X-User-*`) until it runs out (60 minutes).
+- A suspended, expired or deleted account gets 401 `UNAUTHORIZED`, even with a valid token.
+- The web calls it when the app opens with a saved session (see Session in the web).
+
 `GET /api/admin/nav-counts` returns `{ "flaggedListings": 7, "openCases": 34 }`. Mock only (Later): it needs data from
 two services and there is no real endpoint yet.
 
@@ -276,9 +322,7 @@ Rules:
 - Resend must be at least 60 seconds after the last code (`resendAfter`). If sooner: 429 with a `Retry-After` header
   (seconds).
 - There is no password lockout for the MVP.
-- The access token and the `mfaToken` stay in memory only.
-- A request that carries a token and gets 401 ends the session, the web goes to `/login`. A 401 or 403 from login or mfa
-  (wrong password or code, suspended or expired account) does not.
+- The `mfaToken` stays in memory only. The access token is kept in the session, see Session in the web.
 - Account checks run in this order. Only after a correct password does the answer say more than LOGIN_INVALID:
   1. Unknown login, wrong password, not an admin, or a DELETED account: 401 `LOGIN_INVALID`.
   2. SUSPENDED: 403 `ACCOUNT_SUSPENDED`.
@@ -329,14 +373,32 @@ Default roles (seeded by the database):
 
 A request without the needed permission gets 403 `FORBIDDEN`.
 
+- The web hides menu items and buttons the admin can't use: Overview needs OVERVIEW_VIEW, Users needs USERS_VIEW
+  (suspend and reactivate need USERS_MANAGE), Listings needs LISTINGS_VIEW (approve, reject and pause need
+  LISTINGS_MODERATE). Other menus follow the same way when they are built.
+- Opening a page by URL without the permission shows a "No permission" page. A 403 `FORBIDDEN` from the API shows a
+  short message.
+
+### Session in the web
+
+- After MFA the web keeps `{ accessToken, admin }` in `sessionStorage`. F5 keeps the admin logged in, closing the tab
+  logs out. Never in `localStorage`.
+- When the app opens with a saved session, it calls `GET /api/admin/me` and uses that `admin`. 401 clears the session
+  and goes to `/login`.
+- A request that carries a token and gets 401 ends the session: the web clears it, goes to `/login` and shows
+  "Session expired, please log in again". Errors from login, mfa and resend never end the session.
+- The token lives 60 minutes and there is no refresh yet, so after 60 minutes the admin logs in again.
+- Logout clears the session in the web. There is no logout endpoint yet.
+
 ### Refresh and logout (P2, not built yet)
 
-Until this is built, a page refresh logs the admin out (the access token is only in memory).
+Until this is built, the admin logs in again when the access token runs out (60 minutes).
 
 - `POST /api/admin/auth/refresh` has no body. It reads the refresh token from an httpOnly, Secure, SameSite cookie
   (path `/api/admin/auth`) and returns `{ "accessToken", "admin" }`. It sets a new refresh token each time and revokes
   the old one (`refresh_tokens.revoked_at`). The web calls it when the app opens. If it gives 401 the web goes to `/login`.
 - `POST /api/admin/auth/logout` revokes the refresh token, clears the cookie and returns 204.
+- Both work from the cookie without an access token, so they must be added to `PUBLIC_PATHS` in the Gateway.
 - Web side later: `credentials: 'include'` in `client.js`, try refresh once on a 401, and CORS on the Gateway with
   `allowCredentials` and the exact web origin.
 

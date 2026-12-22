@@ -115,7 +115,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
-| POST /api/bookings | mobile | P1 | none (not the admin web) | in review (T27) |
+| POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -1035,7 +1035,7 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 Not for the web or the mobile app. The caller goes to the service directly, the Gateway has no route for `/internal/**`.
 
 - Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in both services.
-  Only the `dev` profile has a default.
+  Only listing-service has a default, in its `dev` profile. booking-service has none, not even in `dev`, and does not start without it.
 - No secret or a wrong one gives 401 `UNAUTHORIZED`. The `X-User-*` headers and a user token are not read here.
 
 ### GET /internal/listings/{id}
@@ -1124,8 +1124,9 @@ Answer 201:
 
 **Dates**
 
-- `startDate` is from today (Phnom Penh time) to 1 year from now. `endDate` is after `startDate`, at most 365 days.
-- `quantity`: NIGHT = nights, DAY = days, MONTH = whole months only. A price per HOUR can not be booked yet.
+- `startDate` is from today (Phnom Penh time) to 1 year from now. `endDate` is after `startDate`, at most 366 days (12 months with 29 Feb inside).
+- `quantity`: NIGHT = nights, DAY = days, MONTH = whole months only (10 Jan to 10 Feb is 1). For a monthly listing the
+  date picker in the app offers whole months only. A price per HOUR can not be booked yet.
 - The end day is free for the next guest.
 
 **Price**

@@ -114,6 +114,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
+| POST /api/auth/login | mobile (T07b) | P1 | none (not the admin web) | done (T07b) |
 | POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
 | POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
@@ -448,7 +449,8 @@ Returns 201 and sends a 6 digit code to the email. There is no token yet, the em
 - `expiresIn` and `resendAfter` are seconds, the same as in Login and MFA.
 - A new account is always TENANT. A `role` in the body is ignored.
 - An account that was never verified is replaced (T07c). The new register changes the name, phone and password, keeps the
-  `id`, and sends a new code. So nobody can block or prepare an account with someone else's email.
+  `id`, and sends a new code. If the new register has no phone, the old phone is removed. So nobody can keep or prepare
+  an account with someone else's email.
 - A phone of another account that was never verified is free when the last code of that account has expired.
 - A suspended or deleted account keeps its email and phone, so they stay taken, also when it was never verified.
 
@@ -495,6 +497,36 @@ Public. Body `{ "email": "dara@example.com" }`. Sends a new code and returns `{ 
 | PASSWORD_CHANGED | 401 | Verify only: the code is right, but the password is not the one of the last register. The code is used up. Register again. |
 | OTP_RESEND_TOO_SOON | 429 | Resend before 60 seconds. The `Retry-After` header has the seconds to wait. |
 | ACCOUNT_SUSPENDED | 403 | The account is suspended and its email is not verified yet. On verify only after the right code. |
+| ACCOUNT_EXPIRED | 403 | The same as in login (T07b). |
+
+### POST /api/auth/login (T07b)
+
+Public. For tenants and owners, there is no MFA:
+
+```json
+{ "login": "dara@example.com", "password": "…" }
+```
+
+Returns the access token (60 minutes). There is no refresh token yet. `role` in the token is TENANT or OWNER.
+
+```json
+{ "accessToken": "…" }
+```
+
+- `login` with "@" is an email, not case-sensitive. Without "@" it is a phone, `012345678` or `+85512345678`.
+- An admin account gets `LOGIN_INVALID` here, admins log in with `/api/admin/auth/login` and the MFA code.
+- After `EMAIL_NOT_VERIFIED` the app opens the code screen and calls `otp/resend`, then `otp/verify` with the code and this
+  password. Both need the email, so after a phone login the app asks for it.
+
+The checks run in this order. Only a right password says more than `LOGIN_INVALID`:
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | `login` or `password` is missing or too long. |
+| LOGIN_INVALID | 401 | Unknown login, wrong password, a deleted account or an admin. |
+| ACCOUNT_SUSPENDED | 403 | The account is suspended. |
+| ACCOUNT_EXPIRED | 403 | `account_expires_at` has passed. Tenants and owners have no expiry date today. |
+| EMAIL_NOT_VERIFIED | 403 | The email is not verified yet. |
 
 ### POST /api/auth/upgrade-to-owner (T26)
 

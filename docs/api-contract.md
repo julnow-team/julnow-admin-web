@@ -45,7 +45,7 @@ Example numbers come from the Figma Overview screen.
 | `/api/admin/auth/**`, `/api/admin/users/**`, `/api/admin/me` | auth-service (8081) |
 | `/api/admin/listings/**` | listing-service (8082) |
 | `/api/auth/**` (mobile) | auth-service (8081) |
-| `/api/categories` | listing-service (8082) |
+| `/api/categories`, `/api/listings/**` | listing-service (8082) |
 | `/api/admin/bookings/**` | booking-service (8083) |
 | `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
 
@@ -55,11 +55,11 @@ The Gateway only routes and checks the JWT. It does not collect data from the se
 
 | Paths | Token |
 |---|---|
-| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `GET /api/categories`, `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
+| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
 | Every other `/api/admin/**` | Needed. No token or a bad token: 401 `UNAUTHORIZED`. A valid token that is not ADMIN: 403 `FORBIDDEN`. |
-| All other paths (mobile: `/api/auth/**`, `/api/listings/**`, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
+| All other paths (mobile: `/api/auth/**`, the other `/api/listings/**` paths and methods, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
 
-- The public list is `PUBLIC_PATHS` in the Gateway `SecurityConfig`. New mobile auth endpoints that work without a
+- The public list is `PUBLIC_PATHS` and `PUBLIC_GET_PATHS` (GET only) in the Gateway `SecurityConfig`. New mobile auth endpoints that work without a
   token (OTP verify, forgot password) must be added there.
 - An expired token gives `UNAUTHORIZED` for now. `TOKEN_EXPIRED` comes with refresh (P2).
 - CORS preflight (OPTIONS) is never blocked. The `Retry-After` header is exposed to the web.
@@ -107,6 +107,8 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/listings/{id} | T38 | P1 | done | not started |
 | POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
+| GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
+| GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | not started |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
@@ -859,6 +861,105 @@ Seed at the start (names are a draft, the team checks the Khmer text before the 
 
 The subcategory list can change and grow. A listing keeps the subcategory by id, so a new row needs no code change in the apps.
 Admin screens to add or edit categories, subcategories, names and images come later (`GET /api/admin/categories` with all languages).
+
+## Public listings (mobile)
+
+What a guest sees: the listing list and the listing detail. Both are in listing-service.
+
+- Public. The `Authorization` header is ignored. No token, an expired token or a bad token all give the same answer, never 401.
+- Only listings with status `ACTIVE`. The status is not in the answer.
+- `category` and `subcategory` are codes. The app takes the names from `GET /api/categories`.
+- Because the token is ignored, these endpoints do not know the user. A saved (wishlist) mark needs its own endpoint later.
+
+### GET /api/listings?category=RENTAL&subcategory=ROOM&q=studio&page=0&size=10
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `category` | all | Category code. An unknown code gives an empty list. |
+| `subcategory` | all | Subcategory code. An unknown code gives an empty list. |
+| `q` | none | Part of the `title`, not case sensitive. At most 100 characters. |
+| `page` | 0 | Starts at 0. |
+| `size` | 10 | 1 to 50. |
+
+Newest first (`createdAt`). There is no other sorting for now. A wrong `page`, `size` or `q` gives 400 `VALIDATION_FAILED`.
+
+```json
+{
+  "items": [
+    {
+      "id": 31,
+      "title": "Studio near AEON Mall",
+      "category": "RENTAL",
+      "subcategory": "ROOM",
+      "price": 250.00,
+      "priceUnit": "MONTH",
+      "discountType": "NONE",
+      "discountValue": 0.00,
+      "province": "Phnom Penh",
+      "area": "BKK1",
+      "availability": "AVAILABLE",
+      "coverUrl": "https://.../1.jpg",
+      "ratingAvg": 4.5,
+      "ratingCount": 12,
+      "createdAt": "2026-12-01T08:30:00Z"
+    }
+  ],
+  "page": 0, "size": 10, "totalItems": 1, "totalPages": 1
+}
+```
+
+| Field | Notes |
+|---|---|
+| `price` | USD, before the discount. `priceUnit` is HOUR, DAY, NIGHT or MONTH. |
+| `discountType` | NONE, PERCENT or AMOUNT. `discountValue` is a percent or USD. |
+| `availability` | AVAILABLE or OCCUPIED. |
+| `coverUrl` | The photo with `sortOrder` 0, or `null` when there is none. |
+| `area` | Can be `null`. |
+
+### GET /api/listings/{id}
+
+The id is a number. A listing that does not exist and a listing that is not `ACTIVE` give the same 404 `LISTING_NOT_FOUND`.
+An id that is too big for the database gives 400 `VALIDATION_FAILED`.
+
+```json
+{
+  "id": 31,
+  "title": "Studio near AEON Mall",
+  "description": "Quiet room, 5 minutes to AEON Mall ...",
+  "category": "RENTAL",
+  "subcategory": "ROOM",
+  "price": 250.00,
+  "priceUnit": "MONTH",
+  "discountType": "NONE",
+  "discountValue": 0.00,
+  "feeType": "PERCENT",
+  "feeValue": 5.00,
+  "maxGuests": 2,
+  "province": "Phnom Penh",
+  "area": "BKK1",
+  "address": "Street 57, BKK1",
+  "latitude": 11.549900,
+  "longitude": 104.928200,
+  "availability": "AVAILABLE",
+  "ratingAvg": 4.5,
+  "ratingCount": 12,
+  "photos": [
+    { "url": "https://.../1.jpg", "sortOrder": 0 }
+  ],
+  "property": {
+    "bedrooms": 1, "bathrooms": 1, "sizeM2": 28.00, "floor": "3rd", "facing": "East",
+    "furnished": "FULL", "buildingAgeYears": 5, "petFriendly": false, "bedType": "1 Queen Bed"
+  },
+  "vehicle": null,
+  "createdAt": "2026-12-01T08:30:00Z"
+}
+```
+
+- `property` is for RENTAL and STAY, `vehicle` (`make`, `model`, `year`, `spec`) is for TRAVEL. The other one is `null`.
+  Fields that the owner left empty are `null`. Both are `null` when the listing has no details saved.
+- `feeType` and `feeValue` are the taxes and fees set by the owner (NONE, PERCENT or AMOUNT), shown before Confirm & Pay.
+- `photos` are sorted by `sortOrder` (0 is the cover, at most 10). The list is empty when there is no photo.
+- The contact details of the owner are not sent, because anyone can open this endpoint.
 
 ## Payment (owner subscriptions)
 

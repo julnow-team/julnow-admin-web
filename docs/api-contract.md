@@ -50,6 +50,7 @@ Example numbers come from the Figma Overview screen.
 | `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
 
 The Gateway only routes and checks the JWT. It does not collect data from the services.
+`/internal/**` is only for calls between services. It never gets a route in the Gateway (see Internal endpoints).
 
 ### Tokens at the Gateway
 
@@ -109,9 +110,11 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
+| GET /internal/listings/{id} | booking-service (T27) | P1 | none | done (T27a) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
-| POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | not started |
-| POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | not started |
+| POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
+| POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
+| POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
 | POST /api/bookings | mobile | P1 | none (not the admin web) | in review (T27) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
@@ -481,6 +484,35 @@ Public. Body `{ "email": "dara@example.com" }`. Sends a new code and returns `{ 
 | OTP_EXPIRED | 401 | There is no code to check: older than 5 minutes, already used, or there is nothing to verify (no account, deleted, admin, already verified). |
 | OTP_RESEND_TOO_SOON | 429 | Resend before 60 seconds. The `Retry-After` header has the seconds to wait. |
 | ACCOUNT_SUSPENDED | 403 | The account is suspended and its email is not verified yet. On verify only after the right code. |
+
+### POST /api/auth/upgrade-to-owner (T26)
+
+Needs a token, no body. A TENANT becomes OWNER and the free trial starts:
+
+```json
+{
+  "accessToken": "…",
+  "user": { "id": 12, "fullName": "Sok Dara", "email": "dara@example.com", "phone": "+85512345678",
+            "role": "OWNER", "emailVerified": true },
+  "subscription": { "planCode": "TRIAL", "status": "TRIALING",
+                    "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-05T08:30:00Z" }
+}
+```
+
+- The app replaces its token with the new one. The old token still says TENANT until it runs out.
+- The trial is 14 days (`plans.trial_days`). `endsAt` is `current_period_end`, the same as in Users.
+- One trial per user. A second call does not make it longer.
+- The role and the status are read from the database, not from the token.
+
+The checks run in this order:
+
+| `code` | Status | When |
+|---|---|---|
+| UNAUTHORIZED | 401 | No token, or the account is deleted. |
+| ACCOUNT_SUSPENDED | 403 | The account is suspended. |
+| FORBIDDEN | 403 | An admin account. |
+| ALREADY_OWNER | 409 | The user is an owner, or had a trial before. |
+| EMAIL_NOT_VERIFIED | 403 | Verify the email first (`otp/resend`, then `otp/verify`). |
 
 ## Users (T37)
 
@@ -903,7 +935,8 @@ What a guest sees: the listing list and the listing detail. Both are in listing-
 - Public. The `Authorization` header is ignored. No token, an expired token or a bad token all give the same answer, never 401.
 - Only listings with status `ACTIVE`. The status is not in the answer.
 - `category` and `subcategory` are codes. The app takes the names from `GET /api/categories`.
-- Because the token is ignored, these endpoints do not know the user. A saved (wishlist) mark needs its own endpoint later.
+- Because the token is ignored, these endpoints do not know the user. The wishlist (saved heart) is a separate endpoint that
+  needs login. Later, not built yet.
 
 ### GET /api/listings?category=RENTAL&subcategory=ROOM&q=studio&page=0&size=10
 
@@ -993,7 +1026,44 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
   Fields that the owner left empty are `null`. Both are `null` when the listing has no details saved.
 - `feeType` and `feeValue` are the taxes and fees set by the owner (NONE, PERCENT or AMOUNT), shown before Confirm & Pay.
 - `photos` are sorted by `sortOrder` (0 is the cover, at most 10). The list is empty when there is no photo.
-- The contact details of the owner are not sent, because anyone can open this endpoint.
+- The owner id and the contact of the listing (name, phone, email, Telegram) are never sent, because anyone can open this
+  endpoint. The tenant sees the contact later, after a confirmed booking.
+- Later: the owner name and photo. They are in auth-service, which has no endpoint for them yet.
+
+## Internal endpoints (service to service)
+
+Not for the web or the mobile app. The caller goes to the service directly, the Gateway has no route for `/internal/**`.
+
+- Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in both services.
+  Only the `dev` profile has a default.
+- No secret or a wrong one gives 401 `UNAUTHORIZED`. The `X-User-*` headers and a user token are not read here.
+
+### GET /internal/listings/{id}
+
+listing-service, for booking-service.
+
+```json
+{
+  "id": 31,
+  "title": "Studio near AEON Mall",
+  "category": "RENTAL",
+  "ownerId": 12,
+  "status": "ACTIVE",
+  "availability": "AVAILABLE",
+  "price": 250.00,
+  "priceUnit": "MONTH",
+  "discountType": "NONE",
+  "discountValue": 0.00,
+  "feeType": "PERCENT",
+  "feeValue": 5.00,
+  "maxGuests": 2
+}
+```
+
+- Only an ACTIVE listing gives 200, so `status` is always `ACTIVE` here.
+- The money fields are the stored values in USD. listing-service does not calculate a total.
+- `maxGuests` can be `null`.
+- 404 `LISTING_NOT_FOUND` when the listing does not exist, 409 `LISTING_NOT_AVAILABLE` when it is not ACTIVE.
 
 ## Bookings (mobile)
 
@@ -1001,7 +1071,7 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 
 - Needs login. TENANT and OWNER can book, ADMIN gets 403. An owner can book the listing of another owner, not their own (403).
 - Only `PAY_AT_PROPERTY` for now. The booking is `CONFIRMED` at once and `UNPAID`, the owner does not approve it.
-- The app never sends a price. The backend reads the listing from listing-service and copies the title, category, owner and
+- The app never sends a price. The backend reads the listing from listing-service (`GET /internal/listings/{id}`, see Internal endpoints) and copies the title, category, owner and
   price into the booking, so a later edit of the listing does not change it.
 
 ```json
@@ -1078,41 +1148,6 @@ Answer 201:
 | LISTING_OCCUPIED | 409 | The listing is `OCCUPIED`. |
 | DATES_NOT_AVAILABLE | 409 | Another booking has one of these dates. |
 | LISTING_SERVICE_UNAVAILABLE | 502 | listing-service did not answer. The app can try again. |
-
-### GET /internal/listings/{id} (booking-service only)
-
-listing-service builds this endpoint in T27a. Only booking-service calls it. The Gateway has no route for `/internal/**`, so the
-apps can not reach it. It is separate from the public `GET /api/listings/{id}`, which does not send the owner id.
-
-Header `X-Internal-Secret`: the same text in both services, from the environment variable `INTERNAL_API_SECRET`. It is never in the
-repo, in Postman or in a log. Neither service starts without it.
-
-| `code` | Status | When |
-|---|---|---|
-| UNAUTHORIZED | 401 | The header is missing or wrong. |
-| LISTING_NOT_FOUND | 404 | The listing does not exist. |
-| LISTING_NOT_AVAILABLE | 409 | The listing is not ACTIVE. |
-
-Answer 200, only for an ACTIVE listing:
-
-```json
-{
-  "id": 31,
-  "title": "Room near the river",
-  "category": "STAY",
-  "price": 50,
-  "priceUnit": "NIGHT",
-  "discountType": "PERCENT",
-  "discountValue": 10,
-  "feeType": "PERCENT",
-  "feeValue": 5,
-  "maxGuests": 4,
-  "availability": "AVAILABLE",
-  "owner": { "id": 12 }
-}
-```
-
-Only `maxGuests` can be `null` (no limit). `discountType` and `feeType`: NONE, PERCENT, AMOUNT.
 
 ## Payment (owner subscriptions)
 
@@ -1200,8 +1235,9 @@ trial are not carried over.
 - `invoices.status`: PENDING (waiting for payment), PAID, FAILED, REFUNDED (not used in the MVP).
 - An invoice becomes FAILED only when PayWay reports a failed payment. Then the owner starts a new checkout (a new invoice).
   A QR that expired does not fail the invoice. `invoices.attempt_count` is not used by this flow, it stays 0.
-- `subscriptions.status` does not change. An owner gets a TRIALING subscription at sign-up. Paying moves the same row to ACTIVE with
-  the new `plan_code`. If the trial ended unpaid it is EXPIRED and a new payment makes it ACTIVE again.
+- `subscriptions.status` does not change. An owner gets a TRIALING subscription at the upgrade to owner (T26).
+  Paying moves the same row to ACTIVE with the new `plan_code`. If the trial ended unpaid it is EXPIRED and a new payment
+  makes it ACTIVE again.
 - `graceDays` is a backend setting (3). It is sent in `users/stats` so the web does not hard code it.
 
 ### Database changes needed

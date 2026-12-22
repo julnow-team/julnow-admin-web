@@ -50,6 +50,7 @@ Example numbers come from the Figma Overview screen.
 | `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
 
 The Gateway only routes and checks the JWT. It does not collect data from the services.
+`/internal/**` is only for calls between services. It never gets a route in the Gateway (see Internal endpoints).
 
 ### Tokens at the Gateway
 
@@ -109,6 +110,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
+| GET /internal/listings/{id} | booking-service (T27) | P1 | none | done (T27a) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
@@ -932,7 +934,8 @@ What a guest sees: the listing list and the listing detail. Both are in listing-
 - Public. The `Authorization` header is ignored. No token, an expired token or a bad token all give the same answer, never 401.
 - Only listings with status `ACTIVE`. The status is not in the answer.
 - `category` and `subcategory` are codes. The app takes the names from `GET /api/categories`.
-- Because the token is ignored, these endpoints do not know the user. A saved (wishlist) mark needs its own endpoint later.
+- Because the token is ignored, these endpoints do not know the user. The wishlist (saved heart) is a separate endpoint that
+  needs login. Later, not built yet.
 
 ### GET /api/listings?category=RENTAL&subcategory=ROOM&q=studio&page=0&size=10
 
@@ -1022,7 +1025,44 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
   Fields that the owner left empty are `null`. Both are `null` when the listing has no details saved.
 - `feeType` and `feeValue` are the taxes and fees set by the owner (NONE, PERCENT or AMOUNT), shown before Confirm & Pay.
 - `photos` are sorted by `sortOrder` (0 is the cover, at most 10). The list is empty when there is no photo.
-- The contact details of the owner are not sent, because anyone can open this endpoint.
+- The owner id and the contact of the listing (name, phone, email, Telegram) are never sent, because anyone can open this
+  endpoint. The tenant sees the contact later, after a confirmed booking.
+- Later: the owner name and photo. They are in auth-service, which has no endpoint for them yet.
+
+## Internal endpoints (service to service)
+
+Not for the web or the mobile app. The caller goes to the service directly, the Gateway has no route for `/internal/**`.
+
+- Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in both services.
+  Only the `dev` profile has a default.
+- No secret or a wrong one gives 401 `UNAUTHORIZED`. The `X-User-*` headers and a user token are not read here.
+
+### GET /internal/listings/{id}
+
+listing-service, for booking-service.
+
+```json
+{
+  "id": 31,
+  "title": "Studio near AEON Mall",
+  "category": "RENTAL",
+  "ownerId": 12,
+  "status": "ACTIVE",
+  "availability": "AVAILABLE",
+  "price": 250.00,
+  "priceUnit": "MONTH",
+  "discountType": "NONE",
+  "discountValue": 0.00,
+  "feeType": "PERCENT",
+  "feeValue": 5.00,
+  "maxGuests": 2
+}
+```
+
+- Only an ACTIVE listing gives 200, so `status` is always `ACTIVE` here.
+- The money fields are the stored values in USD. listing-service does not calculate a total.
+- `maxGuests` can be `null`.
+- 404 `LISTING_NOT_FOUND` when the listing does not exist, 409 `LISTING_NOT_AVAILABLE` when it is not ACTIVE.
 
 ## Payment (owner subscriptions)
 

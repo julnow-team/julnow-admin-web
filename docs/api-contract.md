@@ -237,6 +237,13 @@ range ("Last 30 days"), not a month.
 
 The Listings page reads more fields from this endpoint (`byStatus`, `flaggedPending`), see Listings (T38).
 
+Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields are built in two steps:
+
+| Task | Fields |
+|---|---|
+| T31 | `range` (always `30d`), `activeListings` (`change` is `null`), `pausedListings`, `byStatus`, `flaggedPending` |
+| T50 | `submissions`, `casesFromSystem`, `publishedFirstListing`, `riskExceptions`. Not sent before T50. |
+
 ### GET /api/admin/bookings/stats?range=30d
 
 ```json
@@ -648,6 +655,15 @@ Three endpoints for the Listings page and the review drawer, all in **listing-se
 `GET /api/admin/listings`, `GET /api/admin/listings/{id}` and `POST /api/admin/listings/{id}/moderation`.
 The stats for the cards and tabs come from `GET /api/admin/listings/stats` (see below).
 
+| Endpoint | Permission |
+|---|---|
+| GET /api/admin/listings | LISTINGS_VIEW |
+| GET /api/admin/listings/{id} | LISTINGS_VIEW |
+| GET /api/admin/listings/stats | LISTINGS_VIEW |
+| POST /api/admin/listings/{id}/moderation | LISTINGS_MODERATE |
+
+A caller who is not an ADMIN, or an admin without the permission, gets 403 `FORBIDDEN`.
+
 Some data is in other services. listing-service asks for it, it never reads their databases:
 
 | Data | Service | Used for |
@@ -656,7 +672,15 @@ Some data is in other services. listing-service asks for it, it never reads thei
 | Owner plan status | auth-service | the `OWNER_PLAN_EXPIRED` check when a listing is reactivated |
 | Owner notification | booking-service (`notifications`) | after each moderation action |
 
-If auth-service does not answer, the listing still comes back and the `owner` fields are `null`. The web shows "-".
+If auth-service does not answer, the listing still comes back and `owner` is `null`. The web shows "-".
+
+**Not built yet, comes in T31b.** Until then:
+
+- `owner` is always `null` and `adminName` in `history` is always `null`.
+- The `OWNER_SUSPENDED` and `OWNER_PLAN_EXPIRED` checks do not run, so these two codes are not sent.
+- With T31b, APPROVE answers 503 `AUTH_SERVICE_UNAVAILABLE` when auth-service is down. The other actions still work.
+
+The owner notification is not built either, it is a later task.
 
 ### GET /api/admin/listings?page=0&size=10&q=&status=&category=&flagged=&sort=newest
 
@@ -694,6 +718,10 @@ If auth-service does not answer, the listing still comes back and the `owner` fi
 | `flagged` | `true`, `false` | `true` = at least one unresolved flag, `false` = none |
 | `sort` | `newest` (default), `oldest` | by `updated_at`. A listing that the owner sends again moves up. |
 
+`page` starts at 0, `size` is 1 to 50 (default 10) and `q` is at most 100 characters. An empty filter means no filter.
+A wrong `status`, `flagged`, `sort`, `page` or `size`, or a `q` that is too long, gives 400 `VALIDATION_FAILED`.
+An unknown `category` gives an empty list.
+
 Fields:
 
 - `code` is `JN-` + `id`, the same as in the Overview.
@@ -703,7 +731,7 @@ Fields:
 - `flags` are only the **unresolved** `listing_flags`. `type` is DUPLICATE_PHOTOS, PRICE_TOO_HIGH or BANNED_PHONE.
   Only `PRICE_TOO_HIGH` has `percentAboveAverage` (a whole number), the same as in `riskExceptions`.
   An empty list means "no flags". The web does not say "Passed", because a flag that an admin already resolved is not in the list.
-- `owner` is `null` when auth-service does not answer.
+- `owner` is `null` when auth-service does not answer (always `null` until T31b).
 
 ### GET /api/admin/listings/stats (fields for the Listings page)
 
@@ -746,9 +774,12 @@ The drawer. The list does not carry this data.
   "address": "Street 57, BKK1",
   "maxGuests": null,
   "contact": { "name": "Sok Dara", "phone": "+855 12 345 678" },
-  "property": { "bedrooms": 1, "bathrooms": 1, "sizeM2": 28, "furnished": "FULL" },
+  "property": {
+    "bedrooms": 1, "bathrooms": 1, "sizeM2": 28, "floor": "3rd", "facing": "East",
+    "furnished": "FULL", "buildingAgeYears": 5, "petFriendly": false, "bedType": "1 Queen Bed"
+  },
   "vehicle": null,
-  "amenities": ["Wifi", "AC"],
+  "amenities": [],
   "photos": [
     { "id": 901, "url": "https://.../1.jpg", "sortOrder": 0, "duplicate": true },
     { "id": 902, "url": "https://.../2.jpg", "sortOrder": 1, "duplicate": false }
@@ -770,7 +801,10 @@ The drawer. The list does not carry this data.
 
 - `property` is for RENTAL and STAY (`property_details`), `vehicle` is for TRAVEL (`vehicle_details`). The other one is `null`.
   Fields that the owner left empty are `null`.
-- `amenities` are the `amenities.name` texts. They have no code, so the web shows them as they are.
+  The fields are the same as in the public detail (`GET /api/listings/{id}`): `property` has `bedrooms`, `bathrooms`,
+  `sizeM2`, `floor`, `facing`, `furnished`, `buildingAgeYears`, `petFriendly`, `bedType`, and `vehicle` has `make`,
+  `model`, `year`, `spec`. Both are `null` when the listing has no details saved.
+- `amenities` is an empty list for now. T29 decides if it sends names or codes.
 - `photos` are sorted by `sortOrder` (0 is the cover, at most 10). `duplicate` is `true` when the `content_hash` of the photo is the
   same as a photo of **another** listing.
 - `owner.trust` has the same rule as the Users page (FLAGGED, VERIFIED, UNVERIFIED). `memberSince` is `users.created_at`.
@@ -789,7 +823,7 @@ The drawer. The list does not carry this data.
   is a backend setting, not decided in this file.
 - `history` is the `moderation_logs` of the listing, newest first. `adminName` comes from auth-service (`null` if it does not answer).
   `reason` is `null` for APPROVE.
-- 404 `LISTING_NOT_FOUND` when the listing does not exist.
+- 404 `LISTING_NOT_FOUND` when the listing does not exist. An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 
 ### POST /api/admin/listings/{id}/moderation
 
@@ -811,17 +845,19 @@ Which action is allowed for which status:
 
 | Case | Answer |
 |---|---|
+| No body | 400 `VALIDATION_FAILED` |
 | `action` is not one of the four | 400 `ACTION_INVALID` |
 | `reason` is empty (only spaces count as empty) for REQUEST_CHANGES, REJECT or PAUSE | 400 `REASON_REQUIRED` |
 | `reason` is longer than 500 characters | 400 `REASON_TOO_LONG` |
-| The user is not an ADMIN | 403 `FORBIDDEN` |
+| The user is not an ADMIN, or does not have LISTINGS_MODERATE | 403 `FORBIDDEN` |
 | The listing does not exist | 404 `LISTING_NOT_FOUND` |
 | The action is not allowed for the current status (also when another admin already handled it) | 409 `STATUS_INVALID` |
-| APPROVE on PAUSED and the owner's subscription is EXPIRED (or CANCELLED and its period has ended) | 409 `OWNER_PLAN_EXPIRED` |
-| APPROVE (publish or reactivate) and the owner is SUSPENDED | 409 `OWNER_SUSPENDED` |
+| APPROVE on PAUSED and the owner's subscription is EXPIRED (or CANCELLED and its period has ended) | 409 `OWNER_PLAN_EXPIRED` (T31b) |
+| APPROVE (publish or reactivate) and the owner is SUSPENDED | 409 `OWNER_SUSPENDED` (T31b) |
+| APPROVE and auth-service is down | 503 `AUTH_SERVICE_UNAVAILABLE` (T31b) |
 
 On the 409 `STATUS_INVALID` the web reloads the row and says the listing was already reviewed.
-A listing that the system paused for late payment becomes ACTIVE again through the payment flow, not through this endpoint.
+APPROVE is allowed on every PAUSED listing for now. The payment task sets the rule for listings paused for late payment.
 
 Backend rules, one transaction in listing-service:
 
@@ -833,6 +869,7 @@ Backend rules, one transaction in listing-service:
 
 After the commit the backend writes the owner's notification in booking-service (see the next section).
 If that call fails, the moderation stays. The backend logs the error and tries again later.
+The notification is a later task, not in T31.
 
 How listings get their first status (the mobile app calls listing-service, not this file):
 

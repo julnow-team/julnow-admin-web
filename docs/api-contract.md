@@ -447,18 +447,28 @@ Returns 201 and sends a 6 digit code to the email. There is no token yet, the em
 
 - `expiresIn` and `resendAfter` are seconds, the same as in Login and MFA.
 - A new account is always TENANT. A `role` in the body is ignored.
-- A suspended or deleted account keeps its email and phone, so they stay taken.
+- An account that was never verified is replaced (T07c). The new register changes the name, phone and password, keeps the
+  `id`, and sends a new code. So nobody can block or prepare an account with someone else's email.
+- A phone of another account that was never verified is free when the last code of that account has expired.
+- A suspended or deleted account keeps its email and phone, so they stay taken, also when it was never verified.
 
 | `code` | Status | When |
 |---|---|---|
 | VALIDATION_FAILED | 400 | A field is missing or wrong. |
-| EMAIL_TAKEN | 409 | An account with this email exists. Also sent when both email and phone are taken. |
-| PHONE_TAKEN | 409 | An account with this phone exists. |
+| EMAIL_TAKEN | 409 | A verified, suspended, deleted or admin account has this email. Also sent when both email and phone are taken. |
+| PHONE_TAKEN | 409 | Another account has this phone: verified, suspended, deleted or admin, or not verified with a code that is not expired. |
+| OTP_RESEND_TOO_SOON | 429 | The email waits for a code that is less than 60 seconds old. Nothing changes. The `Retry-After` header has the seconds to wait. |
 
 ### POST /api/auth/otp/verify (T09)
 
-Public. Body `{ "email": "dara@example.com", "code": "123456" }`. The right code verifies the email and returns the access
-token (60 minutes). There is no refresh token yet.
+Public. The right code and password verify the email and return the access token (60 minutes). There is no refresh token yet.
+
+```json
+{ "email": "dara@example.com", "code": "123456", "password": "…" }
+```
+
+`password` is the one from the register screen (T07c). The app keeps it in memory, or asks for it again. If someone else
+registered the email after the user, the password is not the saved one and the account is not verified.
 
 ```json
 { "accessToken": "…" }
@@ -478,10 +488,11 @@ Public. Body `{ "email": "dara@example.com" }`. Sends a new code and returns `{ 
 
 | `code` | Status | When |
 |---|---|---|
-| VALIDATION_FAILED | 400 | The email is not valid or the code is not 6 digits. |
+| VALIDATION_FAILED | 400 | The email is not valid, the code is not 6 digits, or the password is missing or too long (verify). |
 | OTP_INVALID | 401 | Wrong code. `attemptsLeft` says how many tries remain. |
 | OTP_LOCKED | 401 | 5 wrong tries, the code is dead. Ask for a new code. |
 | OTP_EXPIRED | 401 | There is no code to check: older than 5 minutes, already used, or there is nothing to verify (no account, deleted, admin, already verified). |
+| PASSWORD_CHANGED | 401 | Verify only: the code is right, but the password is not the one of the last register. The code is used up. Register again. |
 | OTP_RESEND_TOO_SOON | 429 | Resend before 60 seconds. The `Retry-After` header has the seconds to wait. |
 | ACCOUNT_SUSPENDED | 403 | The account is suspended and its email is not verified yet. On verify only after the right code. |
 

@@ -110,8 +110,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
-| POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | not started |
-| POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | not started |
+| POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
+| POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
+| POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -480,6 +481,35 @@ Public. Body `{ "email": "dara@example.com" }`. Sends a new code and returns `{ 
 | OTP_EXPIRED | 401 | There is no code to check: older than 5 minutes, already used, or there is nothing to verify (no account, deleted, admin, already verified). |
 | OTP_RESEND_TOO_SOON | 429 | Resend before 60 seconds. The `Retry-After` header has the seconds to wait. |
 | ACCOUNT_SUSPENDED | 403 | The account is suspended and its email is not verified yet. On verify only after the right code. |
+
+### POST /api/auth/upgrade-to-owner (T26)
+
+Needs a token, no body. A TENANT becomes OWNER and the free trial starts:
+
+```json
+{
+  "accessToken": "…",
+  "user": { "id": 12, "fullName": "Sok Dara", "email": "dara@example.com", "phone": "+85512345678",
+            "role": "OWNER", "emailVerified": true },
+  "subscription": { "planCode": "TRIAL", "status": "TRIALING",
+                    "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-05T08:30:00Z" }
+}
+```
+
+- The app replaces its token with the new one. The old token still says TENANT until it runs out.
+- The trial is 14 days (`plans.trial_days`). `endsAt` is `current_period_end`, the same as in Users.
+- One trial per user. A second call does not make it longer.
+- The role and the status are read from the database, not from the token.
+
+The checks run in this order:
+
+| `code` | Status | When |
+|---|---|---|
+| UNAUTHORIZED | 401 | No token, or the account is deleted. |
+| ACCOUNT_SUSPENDED | 403 | The account is suspended. |
+| FORBIDDEN | 403 | An admin account. |
+| ALREADY_OWNER | 409 | The user is an owner, or had a trial before. |
+| EMAIL_NOT_VERIFIED | 403 | Verify the email first (`otp/resend`, then `otp/verify`). |
 
 ## Users (T37)
 
@@ -1080,8 +1110,9 @@ trial are not carried over.
 - `invoices.status`: PENDING (waiting for payment), PAID, FAILED, REFUNDED (not used in the MVP).
 - An invoice becomes FAILED only when PayWay reports a failed payment. Then the owner starts a new checkout (a new invoice).
   A QR that expired does not fail the invoice. `invoices.attempt_count` is not used by this flow, it stays 0.
-- `subscriptions.status` does not change. An owner gets a TRIALING subscription at sign-up. Paying moves the same row to ACTIVE with
-  the new `plan_code`. If the trial ended unpaid it is EXPIRED and a new payment makes it ACTIVE again.
+- `subscriptions.status` does not change. An owner gets a TRIALING subscription at the upgrade to owner (T26).
+  Paying moves the same row to ACTIVE with the new `plan_code`. If the trial ended unpaid it is EXPIRED and a new payment
+  makes it ACTIVE again.
 - `graceDays` is a backend setting (3). It is sent in `users/stats` so the web does not hard code it.
 
 ### Database changes needed

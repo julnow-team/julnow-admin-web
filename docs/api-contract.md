@@ -882,6 +882,7 @@ Newest first (`createdAt`). There is no other sorting for now. A wrong `page`, `
 ### GET /api/listings/{id}
 
 The id is a number. A listing that does not exist and a listing that is not `ACTIVE` give the same 404 `LISTING_NOT_FOUND`.
+An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 
 ```json
 {
@@ -918,7 +919,7 @@ The id is a number. A listing that does not exist and a listing that is not `ACT
 ```
 
 - `property` is for RENTAL and STAY, `vehicle` (`make`, `model`, `year`, `spec`) is for TRAVEL. The other one is `null`.
-  Fields that the owner left empty are `null`.
+  Fields that the owner left empty are `null`. Both are `null` when the listing has no details saved.
 - `feeType` and `feeValue` are the taxes and fees set by the owner (NONE, PERCENT or AMOUNT), shown before Confirm & Pay.
 - `photos` are sorted by `sortOrder` (0 is the cover, at most 10). The list is empty when there is no photo.
 - The contact details of the owner are not sent, because anyone can open this endpoint.

@@ -44,6 +44,7 @@ Example numbers come from the Figma Overview screen.
 |---|---|
 | `/api/admin/auth/**`, `/api/admin/users/**`, `/api/admin/me` | auth-service (8081) |
 | `/api/admin/listings/**` | listing-service (8082) |
+| `/api/auth/**` (mobile) | auth-service (8081) |
 | `/api/categories` | listing-service (8082) |
 | `/api/admin/bookings/**` | booking-service (8083) |
 | `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
@@ -106,6 +107,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/listings/{id} | T38 | P1 | done | not started |
 | POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
+| POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | not started |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -408,6 +410,41 @@ Until this is built, the admin logs in again when the access token runs out (60 
 - Both work from the cookie without an access token, so they must be added to `PUBLIC_PATHS` in the Gateway.
 - Web side later: `credentials: 'include'` in `client.js`, try refresh once on a 401, and CORS on the Gateway with
   `allowCredentials` and the exact web origin.
+
+## Mobile auth
+
+Sign up and login of tenants and owners, all in auth-service. The admin web does not call these endpoints.
+
+### POST /api/auth/register (T07)
+
+Public. Makes a TENANT account:
+
+```json
+{ "fullName": "Sok Dara", "email": "dara@example.com", "phone": "012345678", "password": "…" }
+```
+
+Returns 201. There is no token yet, the email must be verified first:
+
+```json
+{ "id": 12, "fullName": "Sok Dara", "email": "dara@example.com", "phone": "+85512345678",
+  "role": "TENANT", "emailVerified": false }
+```
+
+| Field | Rule |
+|---|---|
+| `fullName` | required, 100 characters at most |
+| `email` | required, a valid email, 150 characters at most. Saved in lower case, unique without looking at case. |
+| `phone` | optional. A Cambodian number, `012345678` or `+85512345678`. Saved and returned as `+855...`, unique. No phone: leave it out or send `null`, an empty text is an error. |
+| `password` | required, 8 characters or more, 72 bytes at most (a Khmer letter is 3 bytes) |
+
+- A new account is always TENANT. A `role` in the body is ignored.
+- A suspended or deleted account keeps its email and phone, so they stay taken.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | A field is missing or wrong. |
+| EMAIL_TAKEN | 409 | An account with this email exists. Also sent when both email and phone are taken. |
+| PHONE_TAKEN | 409 | An account with this phone exists. |
 
 ## Users (T37)
 

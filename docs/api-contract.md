@@ -46,7 +46,7 @@ Example numbers come from the Figma Overview screen.
 | `/api/admin/listings/**` | listing-service (8082) |
 | `/api/auth/**` (mobile) | auth-service (8081) |
 | `/api/categories`, `/api/listings/**` | listing-service (8082) |
-| `/api/admin/bookings/**` | booking-service (8083) |
+| `/api/admin/bookings/**`, `/api/bookings/**` | booking-service (8083) |
 | `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
 
 The Gateway only routes and checks the JWT. It does not collect data from the services.
@@ -115,6 +115,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
+| POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -1034,7 +1035,7 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 Not for the web or the mobile app. The caller goes to the service directly, the Gateway has no route for `/internal/**`.
 
 - Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in both services.
-  Only the `dev` profile has a default.
+  Only listing-service has a default, in its `dev` profile. booking-service has none, not even in `dev`, and does not start without it.
 - No secret or a wrong one gives 401 `UNAUTHORIZED`. The `X-User-*` headers and a user token are not read here.
 
 ### GET /internal/listings/{id}
@@ -1063,6 +1064,91 @@ listing-service, for booking-service.
 - The money fields are the stored values in USD. listing-service does not calculate a total.
 - `maxGuests` can be `null`.
 - 404 `LISTING_NOT_FOUND` when the listing does not exist, 409 `LISTING_NOT_AVAILABLE` when it is not ACTIVE.
+
+## Bookings (mobile)
+
+### POST /api/bookings
+
+- Needs login. TENANT and OWNER can book, ADMIN gets 403. An owner can book the listing of another owner, not their own (403).
+- Only `PAY_AT_PROPERTY` for now. The booking is `CONFIRMED` at once and `UNPAID`, the owner does not approve it.
+- The app never sends a price. The backend reads the listing from listing-service (`GET /internal/listings/{id}`, see Internal endpoints) and copies the title, category, owner and
+  price into the booking, so a later edit of the listing does not change it.
+
+```json
+{
+  "listingId": 31,
+  "startDate": "2027-01-10",
+  "endDate": "2027-01-12",
+  "adults": 2,
+  "children": 0,
+  "guestName": "Sok Dara",
+  "guestEmail": "dara@example.com",
+  "guestPhone": "+855 12 345 678",
+  "paymentMethod": "PAY_AT_PROPERTY"
+}
+```
+
+`children` (default 0), `guestEmail` and `guestPhone` are optional, an empty text is saved as `null`. The rest is required.
+
+Answer 201:
+
+```json
+{
+  "id": 5,
+  "bookingCode": "KH-230805",
+  "listingId": 31,
+  "listingTitle": "Room near the river",
+  "category": "STAY",
+  "startDate": "2027-01-10",
+  "endDate": "2027-01-12",
+  "adults": 2,
+  "children": 0,
+  "guestName": "Sok Dara",
+  "guestEmail": "dara@example.com",
+  "guestPhone": "+855 12 345 678",
+  "unitPrice": 50,
+  "priceUnit": "NIGHT",
+  "quantity": 2,
+  "subtotal": 100,
+  "discountAmount": 10,
+  "taxesFees": 4.5,
+  "total": 94.5,
+  "paymentMethod": "PAY_AT_PROPERTY",
+  "paymentStatus": "UNPAID",
+  "status": "CONFIRMED",
+  "createdAt": "2026-12-22T08:30:00Z"
+}
+```
+
+`bookingCode` has no `#`, the app adds it.
+
+**Dates**
+
+- `startDate` is from today (Phnom Penh time) to 1 year from now. `endDate` is after `startDate`, at most 366 days (12 months with 29 Feb inside).
+- `quantity`: NIGHT = nights, DAY = days, MONTH = whole months only (10 Jan to 10 Feb is 1). For a monthly listing the
+  date picker in the app offers whole months only. A price per HOUR can not be booked yet.
+- The end day is free for the next guest.
+
+**Price**
+
+- `subtotal` = `unitPrice` x `quantity`.
+- `discountAmount`: PERCENT of the subtotal, or AMOUNT once per booking. Never more than the subtotal.
+- `taxesFees`: PERCENT of subtotal - discount, or AMOUNT once per booking.
+- `total` = `subtotal` - `discountAmount` + `taxesFees`. Every amount is rounded to 2 decimals, half up.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | A field or the dates are wrong, or the total is over 9,999,999,999.99. |
+| PAYMENT_METHOD_NOT_SUPPORTED | 400 | `paymentMethod` is `KHQR`. |
+| PRICE_UNIT_NOT_SUPPORTED | 400 | The listing has a price per HOUR. |
+| TOO_MANY_GUESTS | 400 | `adults` + `children` is more than `maxGuests` of the listing. |
+| FORBIDDEN | 403 | An admin. |
+| CANNOT_BOOK_OWN_LISTING | 403 | The user is the owner of the listing. |
+| LISTING_NOT_FOUND | 404 | The listing does not exist. |
+| LISTING_NOT_AVAILABLE | 409 | The listing is not ACTIVE. |
+| LISTING_OCCUPIED | 409 | The listing is `OCCUPIED`. |
+| DATES_NOT_AVAILABLE | 409 | Another booking has one of these dates. |
+| LISTING_SERVICE_UNAVAILABLE | 502 | listing-service did not answer. The app can try again. |
 
 ## Payment (owner subscriptions)
 

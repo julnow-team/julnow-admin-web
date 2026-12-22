@@ -913,7 +913,7 @@ Newest first (`createdAt`). There is no other sorting for now. A wrong `page`, `
 | `price` | USD, before the discount. `priceUnit` is HOUR, DAY, NIGHT or MONTH. |
 | `discountType` | NONE, PERCENT or AMOUNT. `discountValue` is a percent or USD. |
 | `availability` | AVAILABLE or OCCUPIED. |
-| `coverUrl` | The first photo, or `null` when the listing has no photo. |
+| `coverUrl` | The photo with `sortOrder` 0, or `null` when there is none. |
 | `area` | Can be `null`. |
 
 ### GET /api/listings/{id}

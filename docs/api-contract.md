@@ -16,7 +16,7 @@ Example numbers come from the Figma Overview screen.
 - List endpoints take `page` (starts at 0), `size` and return `{ items, page, size, totalItems, totalPages }`.
 - Errors return `{ "code": "MFA_INVALID", "detail": "message", "attemptsLeft": 3 }`.
   `code` is a short UPPER_SNAKE text, the web uses it to decide what to show. `detail` is a message for the person.
-  `attemptsLeft` is only sent by the MFA endpoint.
+  `attemptsLeft` is only sent by the MFA endpoint and by `/api/auth/otp/verify`.
 - Common error codes, used by every endpoint. Each page adds its own codes (Login and MFA, Users, Listings, Payment).
 
 | `code` | Status | When |
@@ -55,12 +55,12 @@ The Gateway only routes and checks the JWT. It does not collect data from the se
 
 | Paths | Token |
 |---|---|
-| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
+| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/api/auth/otp/verify`, `/api/auth/otp/resend`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
 | Every other `/api/admin/**` | Needed. No token or a bad token: 401 `UNAUTHORIZED`. A valid token that is not ADMIN: 403 `FORBIDDEN`. |
 | All other paths (mobile: `/api/auth/**`, the other `/api/listings/**` paths and methods, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
 
 - The public list is `PUBLIC_PATHS` and `PUBLIC_GET_PATHS` (GET only) in the Gateway `SecurityConfig`. New mobile auth endpoints that work without a
-  token (OTP verify, forgot password) must be added there.
+  token (forgot password) must be added there.
 - An expired token gives `UNAUTHORIZED` for now. `TOKEN_EXPIRED` comes with refresh (P2).
 - CORS preflight (OPTIONS) is never blocked. The `Retry-After` header is exposed to the web.
 
@@ -109,7 +109,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
-| POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | not started |
+| POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
+| POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | not started |
+| POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | not started |
 | POST /api/bookings | mobile | P1 | none (not the admin web) | in review (T27) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
@@ -418,7 +420,7 @@ Until this is built, the admin logs in again when the access token runs out (60 
 
 Sign up and login of tenants and owners, all in auth-service. The admin web does not call these endpoints.
 
-### POST /api/auth/register (T07)
+### POST /api/auth/register (T07, the code by email T09)
 
 Public. Makes a TENANT account:
 
@@ -426,11 +428,11 @@ Public. Makes a TENANT account:
 { "fullName": "Sok Dara", "email": "dara@example.com", "phone": "012345678", "password": "…" }
 ```
 
-Returns 201. There is no token yet, the email must be verified first:
+Returns 201 and sends a 6 digit code to the email. There is no token yet, the email must be verified first:
 
 ```json
 { "id": 12, "fullName": "Sok Dara", "email": "dara@example.com", "phone": "+85512345678",
-  "role": "TENANT", "emailVerified": false }
+  "role": "TENANT", "emailVerified": false, "expiresIn": 300, "resendAfter": 60 }
 ```
 
 | Field | Rule |
@@ -440,6 +442,7 @@ Returns 201. There is no token yet, the email must be verified first:
 | `phone` | optional. A Cambodian number, `012345678` or `+85512345678`. Saved and returned as `+855...`, unique. No phone: leave it out or send `null`, an empty text is an error. |
 | `password` | required, 8 characters or more, 72 bytes at most (a Khmer letter is 3 bytes) |
 
+- `expiresIn` and `resendAfter` are seconds, the same as in Login and MFA.
 - A new account is always TENANT. A `role` in the body is ignored.
 - A suspended or deleted account keeps its email and phone, so they stay taken.
 
@@ -448,6 +451,36 @@ Returns 201. There is no token yet, the email must be verified first:
 | VALIDATION_FAILED | 400 | A field is missing or wrong. |
 | EMAIL_TAKEN | 409 | An account with this email exists. Also sent when both email and phone are taken. |
 | PHONE_TAKEN | 409 | An account with this phone exists. |
+
+### POST /api/auth/otp/verify (T09)
+
+Public. Body `{ "email": "dara@example.com", "code": "123456" }`. The right code verifies the email and returns the access
+token (60 minutes). There is no refresh token yet.
+
+```json
+{ "accessToken": "…" }
+```
+
+### POST /api/auth/otp/resend (T09)
+
+Public. Body `{ "email": "dara@example.com" }`. Sends a new code and returns `{ "expiresIn": 300, "resendAfter": 60 }`.
+
+- The code goes by email. SMS comes later.
+- A code lives 5 minutes, works once and has 5 tries.
+- Only the newest code works. After a resend the old code is `OTP_INVALID` and counts as a wrong try.
+- Resend works 60 seconds after the last code. The new code has a new 5 minutes and 5 new tries.
+- The email is trimmed and not case-sensitive, the same as at register.
+- Resend also returns 200 but sends nothing when there is nothing to verify: no account, a deleted account, an admin
+  account, or an email that is already verified (also when that account is suspended).
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | The email is not valid or the code is not 6 digits. |
+| OTP_INVALID | 401 | Wrong code. `attemptsLeft` says how many tries remain. |
+| OTP_LOCKED | 401 | 5 wrong tries, the code is dead. Ask for a new code. |
+| OTP_EXPIRED | 401 | There is no code to check: older than 5 minutes, already used, or there is nothing to verify (no account, deleted, admin, already verified). |
+| OTP_RESEND_TOO_SOON | 429 | Resend before 60 seconds. The `Retry-After` header has the seconds to wait. |
+| ACCOUNT_SUSPENDED | 403 | The account is suspended and its email is not verified yet. On verify only after the right code. |
 
 ## Users (T37)
 
@@ -496,7 +529,7 @@ Fields:
 - `trust` is worked out by the backend, it is not stored. `null` for ADMIN users.
   - FLAGGED: the user has a report with `target_type = 'USER'` and status OPEN, REVIEWING or ESCALATED
     (reports on a listing are not counted in the MVP, that is P2)
-  - else VERIFIED: `users.phone_verified` is true
+  - else VERIFIED: `users.email_verified` or `users.phone_verified` is true. Codes go by email only for now, SMS comes later.
   - else UNVERIFIED
 - `plan` is the owner's subscription (one row per owner in `subscriptions`) joined to `plans`. `null` when the user has none
   (tenants and admins).
@@ -966,7 +999,7 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 
 ### POST /api/bookings
 
-- Needs login. TENANT and OWNER can book, ADMIN gets 403. An owner can not book their own listing (403).
+- Needs login. TENANT and OWNER can book, ADMIN gets 403. An owner can book the listing of another owner, not their own (403).
 - Only `PAY_AT_PROPERTY` for now. The booking is `CONFIRMED` at once and `UNPAID`, the owner does not approve it.
 - The app never sends a price. The backend reads the listing from listing-service and copies the title, category, owner and
   price into the booking, so a later edit of the listing does not change it.
@@ -1021,9 +1054,9 @@ Answer 201:
 
 **Dates**
 
-- `startDate` is from today (Phnom Penh time) to 1 year from now. `endDate` is at most 1 year after `startDate`.
-- `quantity`: NIGHT = nights, DAY = days (same day = 1), MONTH = whole months only. A price per HOUR can not be booked yet.
-- NIGHT and MONTH need `endDate` after `startDate`. The end day is free for the next guest.
+- `startDate` is from today (Phnom Penh time) to 1 year from now. `endDate` is after `startDate`, at most 365 days.
+- `quantity`: NIGHT = nights, DAY = days, MONTH = whole months only. A price per HOUR can not be booked yet.
+- The end day is free for the next guest.
 
 **Price**
 
@@ -1038,17 +1071,29 @@ Answer 201:
 | PAYMENT_METHOD_NOT_SUPPORTED | 400 | `paymentMethod` is `KHQR`. |
 | PRICE_UNIT_NOT_SUPPORTED | 400 | The listing has a price per HOUR. |
 | TOO_MANY_GUESTS | 400 | `adults` + `children` is more than `maxGuests` of the listing. |
-| FORBIDDEN | 403 | An admin, or the owner of the listing. |
-| LISTING_NOT_FOUND | 404 | The listing does not exist or is not ACTIVE. |
+| FORBIDDEN | 403 | An admin. |
+| CANNOT_BOOK_OWN_LISTING | 403 | The user is the owner of the listing. |
+| LISTING_NOT_FOUND | 404 | The listing does not exist. |
+| LISTING_NOT_AVAILABLE | 409 | The listing is not ACTIVE. |
 | LISTING_OCCUPIED | 409 | The listing is `OCCUPIED`. |
 | DATES_NOT_AVAILABLE | 409 | Another booking has one of these dates. |
 | LISTING_SERVICE_UNAVAILABLE | 502 | listing-service did not answer. The app can try again. |
 
 ### GET /internal/listings/{id} (booking-service only)
 
-listing-service builds this endpoint later. Only booking-service calls it. The Gateway has no route for `/internal/**`, so the
+listing-service builds this endpoint in T27a. Only booking-service calls it. The Gateway has no route for `/internal/**`, so the
 apps can not reach it. It is separate from the public `GET /api/listings/{id}`, which does not send the owner id.
-Only ACTIVE listings, any other status is 404 `LISTING_NOT_FOUND`.
+
+Header `X-Internal-Secret`: the same text in both services, from the environment variable `INTERNAL_API_SECRET`. It is never in the
+repo, in Postman or in a log. Neither service starts without it.
+
+| `code` | Status | When |
+|---|---|---|
+| UNAUTHORIZED | 401 | The header is missing or wrong. |
+| LISTING_NOT_FOUND | 404 | The listing does not exist. |
+| LISTING_NOT_AVAILABLE | 409 | The listing is not ACTIVE. |
+
+Answer 200, only for an ACTIVE listing:
 
 ```json
 {

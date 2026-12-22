@@ -106,6 +106,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/listings/{id} | T38 | P1 | done | not started |
 | POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
+| POST /api/bookings | mobile | P1 | none (not the admin web) | in review (T27) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -822,6 +823,113 @@ Seed at the start (names are a draft, the team checks the Khmer text before the 
 
 The subcategory list can change and grow. A listing keeps the subcategory by id, so a new row needs no code change in the apps.
 Admin screens to add or edit categories, subcategories, names and images come later (`GET /api/admin/categories` with all languages).
+
+## Bookings (mobile)
+
+### POST /api/bookings
+
+- Needs login. TENANT and OWNER can book, ADMIN gets 403. An owner can not book their own listing (403).
+- Only `PAY_AT_PROPERTY` for now. The booking is `CONFIRMED` at once and `UNPAID`, the owner does not approve it.
+- The app never sends a price. The backend reads the listing from listing-service and copies the title, category, owner and
+  price into the booking, so a later edit of the listing does not change it.
+
+```json
+{
+  "listingId": 31,
+  "startDate": "2027-01-10",
+  "endDate": "2027-01-12",
+  "adults": 2,
+  "children": 0,
+  "guestName": "Sok Dara",
+  "guestEmail": "dara@example.com",
+  "guestPhone": "+855 12 345 678",
+  "paymentMethod": "PAY_AT_PROPERTY"
+}
+```
+
+`children` (default 0), `guestEmail` and `guestPhone` are optional. The rest is required.
+
+Answer 201:
+
+```json
+{
+  "id": 5,
+  "bookingCode": "KH-230805",
+  "listingId": 31,
+  "listingTitle": "Room near the river",
+  "category": "STAY",
+  "startDate": "2027-01-10",
+  "endDate": "2027-01-12",
+  "adults": 2,
+  "children": 0,
+  "guestName": "Sok Dara",
+  "guestEmail": "dara@example.com",
+  "guestPhone": "+855 12 345 678",
+  "unitPrice": 50,
+  "priceUnit": "NIGHT",
+  "quantity": 2,
+  "subtotal": 100,
+  "discountAmount": 10,
+  "taxesFees": 4.5,
+  "total": 94.5,
+  "paymentMethod": "PAY_AT_PROPERTY",
+  "paymentStatus": "UNPAID",
+  "status": "CONFIRMED",
+  "createdAt": "2026-12-22T08:30:00Z"
+}
+```
+
+`bookingCode` has no `#`, the app adds it.
+
+**Dates**
+
+- `startDate` is from today (Phnom Penh time) to 1 year from now. `endDate` is at most 1 year after `startDate`.
+- `quantity`: NIGHT = nights, DAY = days (same day = 1), MONTH = whole months only. A price per HOUR can not be booked yet.
+- NIGHT and MONTH need `endDate` after `startDate`. The end day is free for the next guest.
+
+**Price**
+
+- `subtotal` = `unitPrice` x `quantity`.
+- `discountAmount`: PERCENT of the subtotal, or AMOUNT once per booking. Never more than the subtotal.
+- `taxesFees`: PERCENT of subtotal - discount, or AMOUNT once per booking.
+- `total` = `subtotal` - `discountAmount` + `taxesFees`. Every amount is rounded to 2 decimals, half up.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | A field or the dates are wrong. |
+| PAYMENT_METHOD_NOT_SUPPORTED | 400 | `paymentMethod` is `KHQR`. |
+| PRICE_UNIT_NOT_SUPPORTED | 400 | The listing has a price per HOUR. |
+| TOO_MANY_GUESTS | 400 | `adults` + `children` is more than `maxGuests` of the listing. |
+| FORBIDDEN | 403 | An admin, or the owner of the listing. |
+| LISTING_NOT_FOUND | 404 | The listing does not exist or is not ACTIVE. |
+| LISTING_OCCUPIED | 409 | The listing is `OCCUPIED`. |
+| DATES_NOT_AVAILABLE | 409 | Another booking has one of these dates. |
+| LISTING_SERVICE_UNAVAILABLE | 502 | listing-service did not answer. The app can try again. |
+
+### GET /internal/listings/{id} (booking-service only)
+
+listing-service builds this endpoint later. Only booking-service calls it. The Gateway has no route for `/internal/**`, so the
+apps can not reach it. It is separate from the public `GET /api/listings/{id}`, which does not send the owner id.
+Only ACTIVE listings, any other status is 404 `LISTING_NOT_FOUND`.
+
+```json
+{
+  "id": 31,
+  "title": "Room near the river",
+  "category": "STAY",
+  "price": 50,
+  "priceUnit": "NIGHT",
+  "discountType": "PERCENT",
+  "discountValue": 10,
+  "feeType": "PERCENT",
+  "feeValue": 5,
+  "maxGuests": 4,
+  "availability": "AVAILABLE",
+  "owner": { "id": 12 }
+}
+```
+
+Only `maxGuests` can be `null` (no limit). `discountType` and `feeType`: NONE, PERCENT, AMOUNT.
 
 ## Payment (owner subscriptions)
 

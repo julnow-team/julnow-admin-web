@@ -274,7 +274,6 @@ export default {
   'users.reactivateTitle': 'បើកគណនី {name} វិញ?',
   'users.reactivateMessage': 'អ្នកប្រើនេះអាចចូលបានវិញ។',
   'users.error.reasonRequired': 'សូមសរសេរមូលហេតុ។',
-  'users.error.forbidden': 'ផ្អាក Admin មិនបាន។',
   'users.error.notFound': 'រកមិនឃើញអ្នកប្រើនេះ។',
   'users.detail.phone': 'ទូរស័ព្ទ',
   'users.detail.lastLogin': 'ចូលចុងក្រោយ',

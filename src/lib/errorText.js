@@ -19,7 +19,7 @@ export function errorText(error, t) {
     case 'REASON_REQUIRED':
       return t('users.error.reasonRequired')
     case 'FORBIDDEN':
-      return t('users.error.forbidden')
+      return t('error.forbidden')
     case 'USER_NOT_FOUND':
       return t('users.error.notFound')
     case 'SESSION_EXPIRED':
@@ -27,6 +27,7 @@ export function errorText(error, t) {
     case 'UNAUTHORIZED':
       return t('error.unauthorized')
     case 'VALIDATION_FAILED':
+    case 'STATUS_INVALID':
       return t('error.validation')
     case 'INTERNAL_ERROR':
       return t('error.server')

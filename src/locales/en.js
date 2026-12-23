@@ -274,7 +274,6 @@ export default {
   'users.reactivateTitle': 'Reactivate {name}?',
   'users.reactivateMessage': 'This user will be able to log in again.',
   'users.error.reasonRequired': 'Please write a reason.',
-  'users.error.forbidden': 'Admin accounts cannot be suspended here.',
   'users.error.notFound': 'This user no longer exists.',
   'users.detail.phone': 'Phone',
   'users.detail.lastLogin': 'Last login',

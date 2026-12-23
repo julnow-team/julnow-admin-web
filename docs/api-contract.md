@@ -110,11 +110,11 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
-| GET /api/listings/mine | mobile (T29) | P2 | none (mobile) | in review (T29) |
-| GET /api/listings/mine/{id} | mobile (T29) | P2 | none (mobile) | in review (T29) |
-| POST /api/listings | mobile (T29) | P2 | none (mobile) | in review (T29) |
-| PUT /api/listings/{id} | mobile (T29) | P2 | none (mobile) | in review (T29) |
-| POST /api/listings/{id}/resubmit | mobile (T29) | P2 | none (mobile) | in review (T29) |
+| GET /api/listings/mine | mobile (T29) | P2 | none (mobile) | done (T29) |
+| GET /api/listings/mine/{id} | mobile (T29) | P2 | none (mobile) | done (T29) |
+| POST /api/listings | mobile (T29) | P2 | none (mobile) | done (T29) |
+| PUT /api/listings/{id} | mobile (T29) | P2 | none (mobile) | done (T29) |
+| POST /api/listings/{id}/resubmit | mobile (T29) | P2 | none (mobile) | done (T29) |
 | GET /internal/listings/{id} | booking-service (T27) | P1 | none | done (T27a) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |

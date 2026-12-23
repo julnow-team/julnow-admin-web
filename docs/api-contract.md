@@ -651,9 +651,9 @@ Reactivating (ACTIVE) only lets the user log in again. The refresh tokens stay r
 
 ## Listings (T38)
 
-Three endpoints for the Listings page and the review drawer, all in **listing-service** (8082):
-`GET /api/admin/listings`, `GET /api/admin/listings/{id}` and `POST /api/admin/listings/{id}/moderation`.
-The stats for the cards and tabs come from `GET /api/admin/listings/stats` (see below).
+Four endpoints for the Listings page and the review drawer, all in **listing-service** (8082):
+`GET /api/admin/listings`, `GET /api/admin/listings/{id}`, `POST /api/admin/listings/{id}/moderation` and
+`GET /api/admin/listings/stats` for the cards and tabs (see below).
 
 | Endpoint | Permission |
 |---|---|

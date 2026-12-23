@@ -110,6 +110,11 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
+| GET /api/listings/mine | mobile (T29) | P2 | none (mobile) | in review (T29) |
+| GET /api/listings/mine/{id} | mobile (T29) | P2 | none (mobile) | in review (T29) |
+| POST /api/listings | mobile (T29) | P2 | none (mobile) | in review (T29) |
+| PUT /api/listings/{id} | mobile (T29) | P2 | none (mobile) | in review (T29) |
+| POST /api/listings/{id}/resubmit | mobile (T29) | P2 | none (mobile) | in review (T29) |
 | GET /internal/listings/{id} | booking-service (T27) | P1 | none | done (T27a) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
@@ -197,7 +202,7 @@ range ("Last 30 days"), not a month.
   "pausedListings": 142,
   "submissions": {
     "submitted": 24,
-    "autoPublished": 17,
+    "autoPublished": 0,
     "flagged": 7,
     "flags": [
       { "type": "DUPLICATE_PHOTOS", "count": 3 },
@@ -227,8 +232,8 @@ range ("Last 30 days"), not a month.
 - `activeListings` counts status ACTIVE.
 - `pausedListings` counts status PAUSED. It also counts listings paused for another reason (admin or report), because the
   database does not keep the reason. The Overview shows it next to late owners.
-- `submissions` is about today, it does not use `range`. `autoPublished` = `submitted` - `flagged` (no new column).
-  `flagged` = listings submitted today with an unresolved flag.
+- `submissions` is about today, it does not use `range`. `autoPublished` is always 0: nothing is published by itself,
+  an admin approves every new listing. `flagged` = listings submitted today with an unresolved flag.
 - `casesFromSystem` = `listing_flags` with `resolved = false`.
 - `publishedFirstListing` = owners whose first listing became ACTIVE inside the `range`.
 - `riskExceptions`: at most 4 listings with unresolved flags, HIGH first, then newest.
@@ -270,7 +275,7 @@ the shape the mock follows.
 | `type` | Extra fields |
 |---|---|
 | BOOKING_CREATED | `actorName`, `listingTitle`, `bookingCode` |
-| LISTING_AUTO_PUBLISHED | `listingTitle` |
+| LISTING_AUTO_PUBLISHED | `listingTitle`. Not sent: nothing is published by itself. |
 | PAYMENT_FAILED | `actorName`, `daysLeft` |
 | PLAN_UPGRADED | `actorName`, `planCode` |
 | SUBSCRIPTION_RENEWED | `actorName`, `planCode`, `amount` |

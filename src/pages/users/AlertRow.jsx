@@ -17,13 +17,16 @@ export default function AlertRow({ stats }) {
     )
   }
 
+  const late = data.lateOwners.value
+  const suspended = data.suspendedUsers
+
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <AlertCard
         tone="warning"
         icon={CreditCard}
         label={t('users.alert.billing')}
-        title={t('users.alert.lateOwners', { count: formatNumber(data.lateOwners.value) })}
+        title={t(late === 1 ? 'users.alert.lateOwners_ONE' : 'users.alert.lateOwners', { count: formatNumber(late) })}
         note={t('users.alert.lateNote', { days: data.lateOwners.graceDays })}
         to="/users?billing=PAST_DUE"
       />
@@ -31,7 +34,7 @@ export default function AlertRow({ stats }) {
         tone="danger"
         icon={Shield}
         label={t('users.alert.trust')}
-        title={t('users.alert.suspended', { count: formatNumber(data.suspendedUsers) })}
+        title={t(suspended === 1 ? 'users.alert.suspended_ONE' : 'users.alert.suspended', { count: formatNumber(suspended) })}
         note={t('users.alert.suspendedNote')}
         to="/users?status=SUSPENDED"
       />

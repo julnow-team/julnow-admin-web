@@ -9,15 +9,15 @@ import Logo from '../Logo'
 const MAIN_ITEMS = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutGrid, end: true, permission: 'OVERVIEW_VIEW' },
   { to: '/users', labelKey: 'nav.users', icon: Users, permission: 'USERS_VIEW' },
-  { to: '/listings', labelKey: 'nav.listings', icon: House, countKey: 'flaggedListings', permission: 'LISTINGS_VIEW' },
+  { to: '/listings', labelKey: 'nav.listings', icon: House, permission: 'LISTINGS_VIEW' },
   { to: '/subscriptions', labelKey: 'nav.subscriptions', icon: CreditCard, permission: 'PAYMENTS_VIEW' },
-  { to: '/reports', labelKey: 'nav.reports', icon: Shield, countKey: 'openCases', permission: 'REPORTS_MANAGE' },
+  { to: '/reports', labelKey: 'nav.reports', icon: Shield, permission: 'REPORTS_MANAGE' },
   { to: '/analytics', labelKey: 'nav.analytics', icon: ChartNoAxesColumn, permission: 'OVERVIEW_VIEW' },
 ]
 
 const SYSTEM_ITEMS = [{ to: '/settings', labelKey: 'nav.settings', icon: Settings, permission: 'SETTINGS_MANAGE' }]
 
-function NavItem({ item, count }) {
+function NavItem({ item }) {
   const { t } = useI18n()
   const Icon = item.icon
 
@@ -33,9 +33,6 @@ function NavItem({ item, count }) {
     >
       <Icon size={18} strokeWidth={2} />
       <span className="flex-1 truncate">{t(item.labelKey)}</span>
-      {count > 0 && (
-        <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-ink-soft">{count}</span>
-      )}
     </NavLink>
   )
 }
@@ -44,7 +41,7 @@ function SectionLabel({ children }) {
   return <p className="px-3 pt-4 pb-2 text-xs tracking-[0.01em] text-muted">{children}</p>
 }
 
-export default function Sidebar({ counts, admin, onLogout }) {
+export default function Sidebar({ admin, onLogout }) {
   const { t } = useI18n()
   const { can } = useAuth()
   const mainItems = MAIN_ITEMS.filter((item) => can(item.permission))
@@ -59,7 +56,7 @@ export default function Sidebar({ counts, admin, onLogout }) {
 
       <SectionLabel>{t('nav.main')}</SectionLabel>
       {mainItems.map((item) => (
-        <NavItem key={item.to} item={item} count={item.countKey ? counts[item.countKey] : 0} />
+        <NavItem key={item.to} item={item} />
       ))}
 
       {systemItems.length > 0 && <SectionLabel>{t('nav.system')}</SectionLabel>}

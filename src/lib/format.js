@@ -23,11 +23,6 @@ export function formatMonth(iso, t) {
   return `${t(`month.${date.getUTCMonth() + 1}`)} ${date.getUTCFullYear()}`
 }
 
-// "2025-10" -> "Oct"
-export function formatMonthShort(iso, t) {
-  return t(`monthShort.${new Date(iso).getUTCMonth() + 1}`)
-}
-
 // "2025-03-12T10:00:00Z" -> "12-03-2025" (the same in English and Khmer)
 export function formatDate(iso) {
   const date = new Date(iso)
@@ -39,17 +34,4 @@ export function formatDate(iso) {
 // Whole days from now until iso, never below 0
 export function daysLeft(iso) {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000))
-}
-
-// "2 min ago", "1 hr ago", "3 hrs ago", "2 days ago". Pass the t function from useI18n.
-export function timeAgo(iso, t) {
-  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
-  if (minutes < 1) return t('time.justNow')
-  if (minutes < 60) return t('time.minAgo', { count: minutes })
-
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return t(hours === 1 ? 'time.hourAgo' : 'time.hoursAgo', { count: hours })
-
-  const days = Math.floor(hours / 24)
-  return t(days === 1 ? 'time.dayAgo' : 'time.daysAgo', { count: days })
 }

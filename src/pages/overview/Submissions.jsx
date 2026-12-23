@@ -28,7 +28,7 @@ export default function Submissions({ listings }) {
 
   if (!listings.data) return <CardStatus title={t('overview.submissions')} sources={[listings]} />
 
-  const { submitted, autoPublished, flagged, flags } = listings.data.submissions
+  const { submitted, flagged, flags } = listings.data.submissions
 
   return (
     <Card className="flex flex-col gap-4 p-5">
@@ -36,7 +36,6 @@ export default function Submissions({ listings }) {
 
       <div className="flex gap-3">
         <StatTile label={t('overview.submitted')} value={submitted} />
-        <StatTile label={t('overview.autoPublished')} value={autoPublished} tone="success" />
         <StatTile label={t('overview.flaggedForReview')} value={flagged} tone="warning" />
       </div>
 
@@ -50,11 +49,9 @@ export default function Submissions({ listings }) {
       ))}
 
       <div className="flex gap-2">
-        {can('LISTINGS_VIEW') && (
-          <Button variant="secondary" size="sm" to="/listings">
-            {t('overview.reviewFlagged')}
-          </Button>
-        )}
+        <Button variant="secondary" size="sm" to="/listings">
+          {t('overview.reviewFlagged')}
+        </Button>
         {can('SETTINGS_MANAGE') && (
           <Button variant="link" size="sm" to="/settings">
             {t('overview.publishingRules')}

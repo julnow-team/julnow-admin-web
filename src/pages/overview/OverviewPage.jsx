@@ -1,81 +1,42 @@
-import { useState } from 'react'
-import {
-  getAuthStats,
-  getBookingStats,
-  getListingStats,
-  getRecentActivity,
-  getRevenueSeries,
-} from '../../api/overview'
-import Button from '../../components/Button'
+import { getListingStats } from '../../api/listings'
+import { getAuthStats, getBookingStats } from '../../api/overview'
 import PageHeader from '../../components/PageHeader'
-import Select from '../../components/Select'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import { useApi } from '../../lib/useApi'
 import AlertRow from './AlertRow'
 import KpiRow from './KpiRow'
 import OwnerJourney from './OwnerJourney'
-import RecentActivity from './RecentActivity'
-import RevenueChart from './RevenueChart'
 import RiskExceptions from './RiskExceptions'
 import Submissions from './Submissions'
 import SubscriptionHealth from './SubscriptionHealth'
 
-const RANGES = ['7d', '30d', '90d']
+// Without the permission there is no call
+const fetchListingStats = ({ allowed }) => (allowed ? getListingStats() : Promise.resolve(null))
 
 export default function OverviewPage() {
   const { t } = useI18n()
-  const [range, setRange] = useState('30d')
+  const { admin, can } = useAuth()
+  const showListings = can('LISTINGS_VIEW')
 
   // Each service has its own call, so one failing service only breaks its own sections
-  const auth = useApi(getAuthStats, { range })
-  const listings = useApi(getListingStats, { range })
-  const bookings = useApi(getBookingStats, { range })
-  const series = useApi(getRevenueSeries)
-  const activity = useApi(getRecentActivity)
-  const { admin } = useAuth()
-
-  const actions = (
-    <>
-      <Select
-        value={range}
-        onChange={setRange}
-        label={t('overview.rangeLabel')}
-        options={RANGES.map((value) => ({ value, label: t(`overview.range.${value}`) }))}
-      />
-      <span title={t('overview.exportSoon')}>
-        <Button disabled aria-label={`${t('overview.export')}. ${t('overview.exportSoon')}`}>
-          {t('overview.export')}
-        </Button>
-      </span>
-    </>
-  )
+  const auth = useApi(getAuthStats)
+  const listings = useApi(fetchListingStats, { allowed: showListings })
+  const bookings = useApi(getBookingStats)
 
   return (
     <>
-      <PageHeader
-        title={t('nav.overview')}
-        subtitle={t('overview.welcome', { name: admin.fullName })}
-        actions={actions}
-      />
+      <PageHeader title={t('nav.overview')} subtitle={t('overview.welcome', { name: admin.fullName })} />
 
       <div className="flex flex-col gap-6">
-        <KpiRow auth={auth} listings={listings} />
-        <AlertRow auth={auth} listings={listings} />
+        <KpiRow auth={auth} listings={listings} showListings={showListings} />
+        {showListings && <AlertRow listings={listings} />}
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <SubscriptionHealth auth={auth} listings={listings} />
-          <Submissions listings={listings} />
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <RevenueChart auth={auth} series={series} />
-          <OwnerJourney auth={auth} listings={listings} bookings={bookings} range={range} />
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <RiskExceptions auth={auth} listings={listings} />
-          <RecentActivity activity={activity} />
+          <SubscriptionHealth auth={auth} />
+          {showListings && <Submissions listings={listings} />}
+          <OwnerJourney auth={auth} listings={listings} bookings={bookings} showListings={showListings} />
+          {showListings && <RiskExceptions listings={listings} />}
         </div>
       </div>
     </>

@@ -655,7 +655,7 @@ The four cards and the two alerts of the Users page. There is no `range`: "vs la
   "totalUsers": { "value": 12847, "change": 8.2 },
   "tenants": { "value": 10215, "change": 7.9 },
   "owners": { "value": 2598, "change": 9.6 },
-  "paidSubscriptions": { "value": 1818, "change": 8.7, "onTrial": 94 },
+  "paidSubscriptions": { "value": 1818, "change": null, "onTrial": 94 },
   "lateOwners": { "value": 38, "graceDays": 3 },
   "suspendedUsers": 41
 }

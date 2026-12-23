@@ -59,7 +59,7 @@ The Gateway only routes and checks the JWT. It does not collect data from the se
 
 | Paths | Token |
 |---|---|
-| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/api/auth/otp/verify`, `/api/auth/otp/resend`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
+| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/api/auth/otp/verify`, `/api/auth/otp/resend`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `GET /api/listings/photos/{file}`, `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
 | Every other `/api/admin/**` | Needed. No token or a bad token: 401 `UNAUTHORIZED`. A valid token that is not ADMIN: 403 `FORBIDDEN`. |
 | All other paths (mobile: `/api/auth/**`, the other `/api/listings/**` paths and methods, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
 
@@ -654,7 +654,7 @@ Deletes the account for good. The user types the password again:
 
 | `code` | Status | When |
 |---|---|---|
-| VALIDATION_FAILED | 400 | `password` is missing or too long. |
+| VALIDATION_FAILED | 400 | `password` is missing or over 100 characters. |
 | PASSWORD_INVALID | 400 | Wrong password. Not 401, because the app logs out on a 401. |
 | OWNER_DELETE_NOT_ALLOWED | 409 | The user is an owner. The app says "contact JulNow". Checked after the password. |
 
@@ -1065,7 +1065,7 @@ Short rules for the owner app. The admin side is in the section above.
 | Status | What the owner can do |
 |---|---|
 | PENDING_REVIEW | Wait. No editing while the listing is in review. |
-| ACTIVE | Edit as before. (Checks on the edit of a live listing are not decided yet. P2.) |
+| ACTIVE | Edit as before, the status stays ACTIVE. The same for its photos. (A new review after such an edit is **required before real launch**.) |
 | CHANGES_REQUESTED | Edit, then press **Resubmit**. The status becomes PENDING_REVIEW. |
 | REJECTED | Final. No editing and no resubmit. The owner creates a new listing. |
 | PAUSED | No editing. The owner cannot reactivate it. |
@@ -1258,7 +1258,7 @@ The photo list is always the whole list, sorted. It is empty when there is no ph
 The photo itself, `image/jpeg`. This is the `url` of an uploaded photo.
 
 - Public, so an image widget or `<img>` can open it. It works for a listing in any status. The random name is the only protection.
-- Send no `Authorization` header. The path is not in the public list of the Gateway, so an expired token gives 401.
+- No token is needed. A token sent here is ignored by the Gateway, so an old one never gives 401.
 - The answer can be kept for one day (`Cache-Control: public, max-age=86400`). A photo never changes, a new one gets a new name.
 - An unknown or wrong name gives 404 `PHOTO_NOT_FOUND`.
 

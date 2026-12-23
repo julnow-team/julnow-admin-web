@@ -394,6 +394,7 @@ export default {
   'listings.error.statusInvalid': 'This listing was already reviewed. The list is updated.',
   'listings.error.planExpired': 'The owner plan has expired. It cannot be reactivated yet.',
   'listings.error.ownerSuspended': 'The owner is suspended.',
+  'listings.error.authDown': 'Cannot check the owner now. Please try again later.',
 
   'listings.drawer.checks': 'Checks failed: {count}',
   'listings.drawer.footnote': 'Decisions are saved and sent to the owner in the app.',

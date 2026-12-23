@@ -35,7 +35,7 @@ export default function AdminLayout() {
       <div className="flex min-h-screen">
         <Sidebar admin={admin} onLogout={handleLogout} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar admin={admin} hasNotifications />
+          <TopBar admin={admin} />
           <main className="flex-1 p-8">
             <Outlet />
           </main>

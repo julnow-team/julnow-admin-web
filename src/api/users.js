@@ -1,5 +1,4 @@
-import { apiClient, USE_MOCK } from './client'
-import { getUserStatsMock } from './mock/users'
+import { apiClient } from './client'
 
 // filters: { page, size, q, role, status, trust, plan, billing }. Empty ones are not sent.
 export async function getUsers(filters) {
@@ -10,11 +9,9 @@ export async function getUsers(filters) {
   return apiClient.get(`/api/admin/users?${query}`)
 }
 
-// The stats endpoint is not built yet. Without the mock there are no numbers and the page hides the cards.
-export const HAS_USER_STATS = USE_MOCK
-
+// Numbers for the cards, the alerts and the tab counts
 export async function getUserStats() {
-  return HAS_USER_STATS ? getUserStatsMock() : null
+  return apiClient.get('/api/admin/users/stats')
 }
 
 // status is ACTIVE or SUSPENDED. reason is required for SUSPENDED.

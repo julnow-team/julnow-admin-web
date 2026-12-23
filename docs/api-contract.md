@@ -102,7 +102,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/admin/auth/refresh | T21 | P2 | not built | not started |
 | POST /api/admin/auth/logout | T21 | P2 | not built | not started |
 | GET /api/admin/users | T37 | P1 | removed in T37 | done (T74) |
-| GET /api/admin/users/stats | T37 | P1 | done | not started |
+| GET /api/admin/users/stats | T37 | P1 | removed in T37 | done (T74) |
 | PATCH /api/admin/users/{id}/status | T37 | P1 | removed in T37 | done (T74) |
 | GET /api/admin/listings | T38 | P1 | removed in T38 | done (T31) |
 | GET /api/admin/listings/{id} | T38 | P1 | removed in T38 | done (T31) |
@@ -135,8 +135,8 @@ Mock column above in the same PR.
 
 - T21: login, mfa, resend and `/api/admin/me` use the real API. Their mocks are deleted.
 - T38: the Listings page uses the real API. Its mock is deleted.
-- T37: the Users list and suspend use the real API. Their mocks are deleted.
-- Overview (T50) and the Users stats keep their mocks until their endpoints exist.
+- T37: the Users list, stats and suspend use the real API. Their mocks are deleted.
+- Overview (T50) keeps its mock until its endpoints exist.
 - `nav-counts` and the "Mock only (Later)" Overview data stay mock until there is an endpoint.
 - `VITE_USE_MOCK` is removed when the last mock is gone.
 

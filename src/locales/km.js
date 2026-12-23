@@ -394,6 +394,7 @@ export default {
   'listings.error.statusInvalid': 'ទ្រព្យជួលនេះត្រូវបានពិនិត្យរួច។ បានធ្វើបច្ចុប្បន្នភាព។',
   'listings.error.planExpired': 'គម្រោងរបស់ម្ចាស់ផុតកំណត់។ បើកវិញមិនបាន។',
   'listings.error.ownerSuspended': 'ម្ចាស់ត្រូវបានផ្អាក។',
+  'listings.error.authDown': 'ពិនិត្យម្ចាស់មិនបាន។ សូមព្យាយាមពេលក្រោយ។',
 
   'listings.drawer.checks': 'ត្រួតពិនិត្យមិនឆ្លង {count}',
   'listings.drawer.footnote': 'ការសម្រេចត្រូវបានរក្សា និងផ្ញើទៅម្ចាស់។',

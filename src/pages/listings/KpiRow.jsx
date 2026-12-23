@@ -27,7 +27,7 @@ export default function KpiRow({ stats }) {
         value={formatNumber(data.activeListings.value)}
         icon={CircleCheck}
         change={data.activeListings.change}
-        note={t('listings.kpi.vsLastMonth')}
+        note={data.activeListings.change != null && t('listings.kpi.vsLastMonth')}
       />
       <KpiCard
         label={t('listings.kpi.needsReview')}

@@ -89,7 +89,7 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | Endpoint | Web task | Priority | Mock | Backend |
 |---|---|---|---|---|
 | GET /api/admin/auth/stats | T50 | P1 | needs update | not started |
-| GET /api/admin/listings/stats | T50 | P1 | needs update | not started |
+| GET /api/admin/listings/stats | T50 | P1 | needs update | Listings page fields done (T31), Overview fields not started |
 | GET /api/admin/bookings/stats | T50 | P1 | needs update | not started |
 | MRR 12-month series | T50 | Later | todo | no endpoint |
 | Recent activity | T50 | Later | todo | no endpoint |
@@ -104,9 +104,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | GET /api/admin/users | T37 | P1 | done | not started |
 | GET /api/admin/users/stats | T37 | P1 | done | not started |
 | PATCH /api/admin/users/{id}/status | T37 | P1 | done | not started |
-| GET /api/admin/listings | T38 | P1 | done | not started |
-| GET /api/admin/listings/{id} | T38 | P1 | done | not started |
-| POST /api/admin/listings/{id}/moderation | T38 | P1 | done | not started |
+| GET /api/admin/listings | T38 | P1 | removed in T38 | done (T31) |
+| GET /api/admin/listings/{id} | T38 | P1 | removed in T38 | done (T31) |
+| POST /api/admin/listings/{id}/moderation | T38 | P1 | removed in T38 | done (T31) |
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
@@ -127,7 +127,8 @@ Mocks go away one by one. When an endpoint is built, the task that builds it als
 Mock column above in the same PR.
 
 - T21: login, mfa, resend and `/api/admin/me` use the real API. Their mocks are deleted.
-- Overview (T50), Users (T37) and Listings (T38) keep their mocks until their endpoints exist.
+- T38: the Listings page uses the real API. Its mock is deleted.
+- Overview (T50) and Users (T37) keep their mocks until their endpoints exist.
 - `nav-counts` and the "Mock only (Later)" Overview data stay mock until there is an endpoint.
 - `VITE_USE_MOCK` is removed when the last mock is gone.
 

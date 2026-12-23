@@ -143,7 +143,8 @@ function History({ history }) {
 export default function ListingDrawer({ id, detail, onClose, onOpen, onAction }) {
   const { t } = useI18n()
   const { can } = useAuth()
-  const listing = detail.data
+  // While another listing loads, detail.data still holds the one before it
+  const listing = detail.data?.id === id ? detail.data : null
   const actions = listing ? actionsFor(listing.status) : []
 
   // Without LISTINGS_MODERATE the drawer is read only

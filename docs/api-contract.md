@@ -26,9 +26,12 @@ Example numbers come from the Figma Overview screen.
 | FORBIDDEN | 403 | Not allowed: the caller is not an admin, does not have the permission, or the action is blocked for this item. |
 | NOT_FOUND | 404 | The path or the item does not exist. |
 | METHOD_NOT_ALLOWED | 405 | Wrong HTTP method for this path. |
-| UNSUPPORTED_MEDIA_TYPE | 415 | The body is not JSON. |
+| UNSUPPORTED_MEDIA_TYPE | 415 | The body is not JSON, or not multipart for the photo upload. |
 | INTERNAL_ERROR | 500 | Something failed on the server. `detail` has no technical data. |
 
+- A photo link of a listing (`url` in `photos`, `coverUrl`) is one of two kinds. It starts with `/` for an uploaded photo
+  (`/api/listings/photos/<uuid>.jpg`): the client puts its own Gateway URL in front. It starts with `http` for a demo photo:
+  use it as it is.
 - Stats endpoints take `range` = `7d`, `30d` or `90d` (default `30d`). The backend may support only `30d` at first.
   The response says which range was used, in `range`.
 - The backend never sends sentences for the screen. It sends codes and numbers, the web writes the text with `t()` (English and Khmer).
@@ -115,6 +118,10 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/listings | mobile (T29) | P2 | none (mobile) | done (T29) |
 | PUT /api/listings/{id} | mobile (T29) | P2 | none (mobile) | done (T29) |
 | POST /api/listings/{id}/resubmit | mobile (T29) | P2 | none (mobile) | done (T29) |
+| POST /api/listings/{id}/photos | mobile (W10) | P2 | none (mobile) | done (W8) |
+| DELETE /api/listings/{id}/photos/{photoId} | mobile (W10) | P2 | none (mobile) | done (W8) |
+| PUT /api/listings/{id}/photos/order | mobile (W10) | P2 | none (mobile) | done (W8) |
+| GET /api/listings/photos/{uuid}.jpg | mobile and admin web | P2 | none | done (W8) |
 | GET /internal/listings/{id} | booking-service (T27) | P1 | none | done (T27a) |
 | POST /api/auth/register | mobile (T07) | P1 | none (not the admin web) | done (T07) |
 | POST /api/auth/otp/verify | mobile (T09) | P1 | none (not the admin web) | done (T09) |
@@ -1058,7 +1065,7 @@ My Properties, Add and Edit. All in listing-service.
 - PUT replaces the whole listing: the app sends every field again. An optional field that is missing becomes empty.
 - `property` on a TRAVEL listing, or `vehicle` on a RENTAL or STAY listing, gives 400.
 - Other fields (`status`, `ownerId`, `ratingAvg`, `isFeatured`, `moderation`, ...) are ignored.
-- Photos are not part of this body, they have their own upload endpoint (later).
+- Photos are not part of this body, they have their own endpoints (see Photos of an own listing).
 
 | `code` | Status | When |
 |---|---|---|
@@ -1069,7 +1076,7 @@ My Properties, Add and Edit. All in listing-service.
 ### Own listing
 
 Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fields of the public detail, and also
-`status`, `contact`, `moderation` and `updatedAt`.
+`status`, `contact`, `moderation` and `updatedAt`. Each photo also has its `id`.
 
 ```json
 {
@@ -1095,7 +1102,9 @@ Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fiel
   "ratingAvg": 0.0,
   "ratingCount": 0,
   "contact": { "name": "Sok Dara", "phone": "+855 12 345 678", "email": null, "telegram": null },
-  "photos": [],
+  "photos": [
+    { "id": 12, "url": "/api/listings/photos/3f0c9a52-7d1e-4b8a-9c36-5e2f81d7a604.jpg", "sortOrder": 0 }
+  ],
   "property": null,
   "vehicle": null,
   "moderation": { "action": "REQUEST_CHANGES", "reason": "Please add real photos.", "createdAt": "2026-12-01T10:00:00Z" },
@@ -1110,6 +1119,53 @@ Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fiel
 
 The usual page shape. One item has the fields of the public list item, and also `status`, `moderation` and `updatedAt`.
 A wrong `status`, `page` or `size` gives 400.
+
+### Photos of an own listing
+
+At most 10 photos. `sortOrder` 0 is the cover. Same login rules as the other owner endpoints: role OWNER, and a listing of
+another owner gives 404.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| POST /api/listings/{id}/photos | `multipart/form-data`, one file in the part `file` | 201, the photo list. The new photo is the last one. |
+| DELETE /api/listings/{id}/photos/{photoId} | none | 200, the photo list. The photos after it move up one place. |
+| PUT /api/listings/{id}/photos/order | `{ "photoIds": [12, 10, 11] }` | 200, the photo list in the new order. |
+
+The photo list is always the whole list, sorted. It is empty when there is no photo left:
+
+```json
+[
+  { "id": 12, "url": "/api/listings/photos/3f0c9a52-7d1e-4b8a-9c36-5e2f81d7a604.jpg", "sortOrder": 0 },
+  { "id": 10, "url": "/api/listings/photos/b81d2e07-54fa-4c19-8e63-0a9d7c35f412.jpg", "sortOrder": 1 }
+]
+```
+
+- Allowed when the listing is PENDING_REVIEW, CHANGES_REQUESTED or ACTIVE. The status does not change, on an ACTIVE
+  listing guests see the new photos at once.
+- JPEG or PNG, at most 10 MB and 25 million pixels. The API looks at the content of the file, not at its name or type.
+- One photo per request. The app sends several photos one after the other.
+- The photo is saved again as a JPEG, turned upright, at most 2048 px on the long side and without GPS or other camera data.
+- `photoIds` has every photo id of the listing, each once. The first one becomes the cover.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | No file, a broken image, or `photoIds` are not exactly the photos of the listing. |
+| PHOTO_TYPE_INVALID | 400 | The file is not a JPEG or PNG. |
+| LISTING_NOT_FOUND | 404 | The listing does not exist, or it is not yours. |
+| PHOTO_NOT_FOUND | 404 | DELETE: the listing has no photo with this id. |
+| STATUS_INVALID | 409 | The listing is REJECTED or PAUSED. |
+| PHOTO_LIMIT | 409 | The listing already has 10 photos. |
+| PHOTO_TOO_LARGE | 413 | More than 10 MB or 25 million pixels. |
+| UNSUPPORTED_MEDIA_TYPE | 415 | The body of the upload is not `multipart/form-data`. |
+
+### GET /api/listings/photos/{uuid}.jpg
+
+The photo itself, `image/jpeg`. This is the `url` of an uploaded photo.
+
+- Public, so an image widget or `<img>` can open it. It works for a listing in any status. The random name is the only protection.
+- Send no `Authorization` header. The path is not in the public list of the Gateway, so an expired token gives 401.
+- The answer can be kept for one day (`Cache-Control: public, max-age=86400`). A photo never changes, a new one gets a new name.
+- An unknown or wrong name gives 404 `PHOTO_NOT_FOUND`.
 
 ## Categories (mobile and web)
 

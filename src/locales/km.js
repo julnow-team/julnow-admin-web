@@ -130,7 +130,7 @@ export default {
 
   'overview.last30Days': '30 ថ្ងៃចុងក្រោយ',
   'overview.ownerJourney': 'ដំណើររបស់ម្ចាស់',
-  'overview.step.signups': 'ម្ចាស់ចុះឈ្មោះ',
+  'overview.step.signups': 'អ្នកចុះឈ្មោះថ្មី',
   'overview.step.trial': 'ចាប់ផ្តើមសាកល្បង 14 ថ្ងៃ',
   'overview.step.firstListing': 'បង្ហោះទ្រព្យជួលដំបូង',
   'overview.step.firstBooking': 'ទទួលសំណើកក់ដំបូង',

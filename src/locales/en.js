@@ -130,7 +130,7 @@ export default {
 
   'overview.last30Days': 'Last 30 days',
   'overview.ownerJourney': 'Owner journey',
-  'overview.step.signups': 'Owner sign-ups',
+  'overview.step.signups': 'New sign-ups',
   'overview.step.trial': 'Started 14-day trial',
   'overview.step.firstListing': 'Published first listing',
   'overview.step.firstBooking': 'Received first booking request',

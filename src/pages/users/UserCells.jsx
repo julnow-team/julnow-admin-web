@@ -75,11 +75,13 @@ function planLine(plan, t) {
 export function PlanCell({ plan }) {
   const { t } = useI18n()
   if (!plan) return <Empty />
+  // Plan and status have the same name for a trial, so one is enough
+  const sameText = plan.code === 'TRIAL' && plan.status === 'TRIALING'
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-1">
         <Tag>{planName(plan, t)}</Tag>
-        <Badge tone={PLAN_STATUS_TONES[plan.status]}>{t(`users.planStatus.${plan.status}`)}</Badge>
+        {!sameText && <Badge tone={PLAN_STATUS_TONES[plan.status]}>{t(`users.planStatus.${plan.status}`)}</Badge>}
       </div>
       <p className="text-caption text-muted">{planLine(plan, t)}</p>
     </div>

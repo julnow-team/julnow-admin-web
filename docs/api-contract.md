@@ -117,6 +117,8 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/auth/login | mobile (T07b) | P1 | none (not the admin web) | done (T07b) |
 | POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
 | POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
+| GET /api/bookings/me | mobile | P1 | none (not the admin web) | done (W3) |
+| GET /api/bookings/{id} | mobile | P1 | none (not the admin web) | done (W3) |
 | POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
 | GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
 | POST /api/payments/payway/callback | PayWay | P1 | none | not started |
@@ -1253,6 +1255,35 @@ Answer 201:
 | LISTING_OCCUPIED | 409 | The listing is `OCCUPIED`. |
 | DATES_NOT_AVAILABLE | 409 | Another booking has one of these dates. |
 | LISTING_SERVICE_UNAVAILABLE | 502 | listing-service did not answer. The app can try again. |
+
+### GET /api/bookings/me
+
+- Needs login. TENANT and OWNER, ADMIN gets 403. Only the bookings the caller made (not bookings on the caller's listings).
+- Newest first (`createdAt`, then `id`).
+- Query: `page` (default 0, at least 0), `size` (default 10, 1 to 50), `status` (optional: `PENDING`, `CONFIRMED`, `CHECKED_IN`, `COMPLETED` or `CANCELLED`).
+
+Answer 200: `{ "items": [ ... ], "page": 0, "size": 10, "totalItems": 1, "totalPages": 1 }`.
+Each item has the same fields as the answer of POST /api/bookings. There is no cover photo or address.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | `page`, `size` or `status` is wrong. |
+| UNAUTHORIZED | 401 | No login. |
+| FORBIDDEN | 403 | An admin. |
+
+### GET /api/bookings/{id}
+
+- Needs login. TENANT and OWNER, ADMIN gets 403. Only a booking the caller made.
+
+Answer 200: the same fields as the answer of POST /api/bookings.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | `id` is a number that is too large. |
+| UNAUTHORIZED | 401 | No login. |
+| FORBIDDEN | 403 | An admin. |
+| BOOKING_NOT_FOUND | 404 | No booking with this id, or it is another user's booking. |
+| NOT_FOUND | 404 | `id` is not a number. |
 
 ## Payment (owner subscriptions)
 

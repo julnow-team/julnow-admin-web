@@ -35,7 +35,9 @@ npm run build    # must pass before a PR
 
 ## Team rules
 
-Code style, git, review and merge rules are in `AGENTS.md` in the folder above this repo (`../AGENTS.md`). They are not repeated here. If this file says something else, `AGENTS.md` wins.
+Code style, git, review and merge rules: @../julnow-infra/AGENTS.md
+
+They are not repeated here. If this file says something else, `AGENTS.md` wins.
 
 Before a step is done, run `npm run build` and `npm run lint` and report the result.
 

@@ -128,6 +128,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 | POST /api/auth/otp/resend | mobile (T09) | P1 | none (not the admin web) | done (T09) |
 | POST /api/auth/login | mobile (T07b) | P1 | none (not the admin web) | done (T07b) |
 | POST /api/auth/upgrade-to-owner | mobile (T26) | P1 | none (not the admin web) | done (T26) |
+| GET /api/auth/me | mobile (W12) | P2 | none (not the admin web) | done (W11) |
+| PUT /api/auth/me | mobile (W12) | P2 | none (not the admin web) | done (W11) |
+| DELETE /api/auth/me | mobile (W12) | P2 | none (not the admin web) | done (W11) |
 | POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | GET /api/bookings/me | mobile | P1 | none (not the admin web) | done (W3) |
 | GET /api/bookings/{id} | mobile | P1 | none (not the admin web) | done (W3) |
@@ -445,7 +448,7 @@ Until this is built, the admin logs in again when the access token runs out (60 
 
 ## Mobile auth
 
-Sign up and login of tenants and owners, all in auth-service. The admin web does not call these endpoints.
+Sign up, login and profile of tenants and owners, all in auth-service. The admin web does not call these endpoints.
 
 ### POST /api/auth/register (T07, the code by email T09)
 
@@ -475,13 +478,15 @@ Returns 201 and sends a 6 digit code to the email. There is no token yet, the em
   `id`, and sends a new code. If the new register has no phone, the old phone is removed. So nobody can keep or prepare
   an account with someone else's email.
 - A phone of another account that was never verified is free when the last code of that account has expired.
-- A suspended or deleted account keeps its email and phone, so they stay taken, also when it was never verified.
+- A suspended account keeps its email and phone, so they stay taken, also when it was never verified.
+- A deleted account gives its email and phone free at once (see Profile). A new register with them is a new user with a
+  new `id`, without the old bookings.
 
 | `code` | Status | When |
 |---|---|---|
 | VALIDATION_FAILED | 400 | A field is missing or wrong. |
-| EMAIL_TAKEN | 409 | A verified, suspended, deleted or admin account has this email. Also sent when both email and phone are taken. |
-| PHONE_TAKEN | 409 | Another account has this phone: verified, suspended, deleted or admin, or not verified with a code that is not expired. |
+| EMAIL_TAKEN | 409 | A verified, suspended or admin account has this email. Also sent when both email and phone are taken. |
+| PHONE_TAKEN | 409 | Another account has this phone: verified, suspended or admin, or not verified with a code that is not expired. |
 | OTP_RESEND_TOO_SOON | 429 | The email waits for a code that is less than 60 seconds old. Nothing changes. The `Retry-After` header has the seconds to wait. |
 
 ### POST /api/auth/otp/verify (T09)
@@ -579,6 +584,96 @@ The checks run in this order:
 | FORBIDDEN | 403 | An admin account. |
 | ALREADY_OWNER | 409 | The user is an owner, or had a trial before. |
 | EMAIL_NOT_VERIFIED | 403 | Verify the email first (`otp/resend`, then `otp/verify`). |
+
+### Profile (W11)
+
+The user's own account, for tenants and owners. All three need a token. The user comes from the token, never from the
+body. The role and the status are read from the database, not from the token.
+
+| Endpoint | Request | Response |
+|---|---|---|
+| GET /api/auth/me | no body | 200 profile |
+| PUT /api/auth/me | `{ fullName, phone, location, bio }` | 200 profile |
+| DELETE /api/auth/me | `{ password }` | 204, no body |
+
+The profile:
+
+```json
+{ "id": 12, "fullName": "Sok Dara", "email": "dara@example.com", "phone": "+85512345678", "role": "TENANT",
+  "emailVerified": true, "avatarUrl": null, "location": "Phnom Penh", "bio": null,
+  "createdAt": "2026-12-01T08:30:00Z" }
+```
+
+`phone`, `avatarUrl`, `location` and `bio` can be `null`.
+
+Errors of all three. For PUT and DELETE the body is checked first (`VALIDATION_FAILED`), then these in this order:
+
+| `code` | Status | When |
+|---|---|---|
+| UNAUTHORIZED | 401 | No token (checked before the body), or the account is deleted. |
+| FORBIDDEN | 403 | An admin account. Admins have `GET /api/admin/me`. |
+| ACCOUNT_SUSPENDED | 403 | The account is suspended. |
+
+Language, currency and dark mode are saved on the phone only. There is no settings endpoint.
+
+#### PUT /api/auth/me
+
+```json
+{ "fullName": "Sok Dara", "phone": "012345678", "location": "Phnom Penh", "bio": "I like quiet places." }
+```
+
+Send all four fields. **A field that is missing or `null` is cleared**, so the app loads the profile first and sends
+everything back.
+
+| Field | Rule |
+|---|---|
+| `fullName` | required, 100 characters at most |
+| `phone` | the same rules as in register. `null` removes it, an empty text is an error. |
+| `location` | 150 characters at most. Empty is saved as `null`. |
+| `bio` | 500 characters at most, line breaks are allowed. Empty is saved as `null`. |
+
+- Spaces around a value are removed. Other control characters (also a tab) are an error.
+- A new phone is not verified (`phone_verified` becomes false). Login works with the new phone at once.
+- A phone of an account that was never verified is free when the last code of that account has expired, the same as in
+  register.
+- `email`, `role`, `avatarUrl` and other fields in the body are ignored. The email is read only, and there is no photo
+  upload yet.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | A field is missing or wrong. |
+| PHONE_TAKEN | 409 | Another account has this phone, the same rule as in register. |
+
+#### DELETE /api/auth/me
+
+Deletes the account for good. The user types the password again:
+
+```json
+{ "password": "…" }
+```
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | `password` is missing or too long. |
+| PASSWORD_INVALID | 400 | Wrong password. Not 401, because the app logs out on a 401. |
+| OWNER_DELETE_NOT_ALLOWED | 409 | The user is an owner. The app says "contact JulNow". Checked after the password. |
+
+What happens, all in one transaction:
+
+- The status becomes DELETED. The name, email, phone, photo, location, bio and password are wiped, the `id` stays.
+- The email codes are deleted and all refresh tokens are revoked (`refresh_tokens.revoked_at`).
+- One row in `audit_logs`: `DELETE_ACCOUNT`, with the user as `admin_id` and as target, no personal data in it.
+
+After it:
+
+- The email and phone are free at once. Login with them gives `LOGIN_INVALID`.
+- **Old token:** the delete revokes all refresh tokens, and auth-service answers 401 at once. But an access token that was
+  already issued still works in listing-service and booking-service until it runs out, at most 60 minutes. This is the
+  same as for a suspended user. The app deletes its token after the 204.
+- Bookings already made stay as they are, with the guest name, email and phone, because the owner needs them. The app says
+  this before the delete. Reports by or about the user stay too.
+- Owners can't delete yet: their listings would stay visible. An owner delete that also hides the listings is a later
+  task, **required before real launch**.
 
 ## Users (T37)
 

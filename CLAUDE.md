@@ -33,12 +33,11 @@ npm run build    # must pass before a PR
 - Login session: `{ accessToken, admin }` in sessionStorage (`src/lib/session.js`), never in localStorage. Theme and language may use localStorage.
 - Follow the existing code style in this repo.
 
-## Code and docs rules
+## Team rules
 
-- Code and docs must not look AI-generated. Write like a human developer on this team.
-- Comments: only main comments, short, simple words. No comment on every line.
-- Follow the existing structure, naming and patterns in the repo. Do not add new folders or libraries unless Sopheak agrees.
-- Run `npm run build` and `npm run lint` and report the result before saying a step is done.
+Code style, git, review and merge rules are in `AGENTS.md` in the folder above this repo (`../AGENTS.md`). They are not repeated here. If this file says something else, `AGENTS.md` wins.
+
+Before a step is done, run `npm run build` and `npm run lint` and report the result.
 
 ## Figma (file key uUcxCTURdJGi4X444NZ8Dp, page DashBoard 5:119)
 
@@ -82,9 +81,3 @@ Dialogs are in section 1951:14757 (e.g. Suspend 1951:14758).
 5. T50: Overview (KPIs, charts)
 
 Pong (Neak Pichvothanakpong) works on this repo with Sopheak and is learning React. Keep code easy to read.
-
-## Git
-
-- Sopheak creates the branch, commits and pushes. Claude never runs `git commit`, `git push`, `git checkout -b` or any command that changes git history. Claude only edits files.
-- Never commit on main. One task = one branch = one PR, squash merge.
-- Do not add "Co-Authored-By" lines or "Generated with Claude Code" to commit messages or PR descriptions.

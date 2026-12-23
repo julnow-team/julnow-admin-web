@@ -566,7 +566,15 @@ The checks run in this order:
 
 ## Users (T37)
 
-Both endpoints are in auth-service. The list leaves out users with status DELETED.
+The three endpoints are in auth-service. The list leaves out users with status DELETED.
+
+| Endpoint | Permission |
+|---|---|
+| GET /api/admin/users | USERS_VIEW |
+| GET /api/admin/users/stats | USERS_VIEW |
+| PATCH /api/admin/users/{id}/status | USERS_MANAGE |
+
+A caller who is not an ADMIN, or an admin without the permission, gets 403 `FORBIDDEN`.
 
 ### GET /api/admin/users?page=0&size=10&q=sok&role=OWNER&status=ACTIVE&trust=VERIFIED&plan=PRO&billing=PAST_DUE
 
@@ -577,7 +585,7 @@ Both endpoints are in auth-service. The list leaves out users with status DELETE
       "id": 12,
       "fullName": "Sok Dara",
       "email": "dara@example.com",
-      "phone": "012345678",
+      "phone": "+85512345678",
       "avatarUrl": null,
       "role": "OWNER",
       "status": "ACTIVE",
@@ -602,6 +610,9 @@ Newest first (`created_at` descending).
 | `trust` | VERIFIED, FLAGGED, UNVERIFIED | the `trust` rule below |
 | `plan` | TRIAL, STARTER, PRO, NONE | `plan.code`. `NONE` = users without a subscription |
 | `billing` | PAID, UNPAID, PAST_DUE, FAILED | the `billing` value below. Users with `billing: null` are never in the result |
+
+`page` starts at 0, `size` is 1 to 50 (default 10) and `q` is at most 100 characters. An empty filter means no filter.
+A wrong `page`, `size` or filter value (also `status=DELETED`), or a `q` that is too long, gives 400 `VALIDATION_FAILED`.
 
 Fields:
 
@@ -644,7 +655,7 @@ The four cards and the two alerts of the Users page. There is no `range`: "vs la
   "totalUsers": { "value": 12847, "change": 8.2 },
   "tenants": { "value": 10215, "change": 7.9 },
   "owners": { "value": 2598, "change": 9.6 },
-  "paidSubscriptions": { "value": 1818, "change": 8.7, "onTrial": 94 },
+  "paidSubscriptions": { "value": 1818, "change": null, "onTrial": 94 },
   "lateOwners": { "value": 38, "graceDays": 3 },
   "suspendedUsers": 41
 }
@@ -652,11 +663,12 @@ The four cards and the two alerts of the Users page. There is no `range`: "vs la
 
 - `totalUsers`, `tenants`, `owners` count users with status not DELETED (`tenants` and `owners` by `role`, ADMIN is only in the total).
   `change` is the percent against 30 days ago, worked out from `created_at`. `null` if there was nobody 30 days ago.
-- `paidSubscriptions.value` counts ACTIVE subscriptions. `onTrial` counts TRIALING. `change` may be `null`
+- `paidSubscriptions.value` counts ACTIVE subscriptions. `onTrial` counts TRIALING. `change` is always `null` for now
   (the subscription row does not keep history), then the web hides the badge.
 - `lateOwners.value` counts PAST_DUE subscriptions. `graceDays` is the number of days to pay before listings pause
   (see Payment below). The alert reads "38 owners with late payment. 3 days to pay before listings pause."
   It links to the list with `billing=PAST_DUE`.
+- Subscriptions of DELETED users are not counted in `paidSubscriptions` and `lateOwners`.
 - `suspendedUsers` counts `users.status = 'SUSPENDED'`.
 - These are the same numbers and rules as `GET /api/admin/auth/stats` (`totalUsers`, `paidSubscriptions`, `lateOwners`).
 
@@ -665,17 +677,28 @@ The four cards and the two alerts of the Users page. There is no `range`: "vs la
 `{ "status": "SUSPENDED", "reason": "..." }` returns the updated user (same shape as one item of the list).
 An admin can only set `ACTIVE` or `SUSPENDED`. Backend writes one row in `audit_logs` (with the `reason`).
 
+The checks run in this order:
+
 | Case | Answer |
 |---|---|
+| No login | 401 `UNAUTHORIZED` |
+| The caller is not an ADMIN | 403 `FORBIDDEN` |
+| No body, or the id is too big for the database | 400 `VALIDATION_FAILED` |
+| The admin does not have USERS_MANAGE | 403 `FORBIDDEN` |
+| The caller is no longer an active admin (the token is older than the change) | 401 `UNAUTHORIZED` |
 | `status` is not ACTIVE or SUSPENDED | 400 `STATUS_INVALID` |
-| `status` is SUSPENDED and `reason` is empty | 400 `REASON_REQUIRED` (the reason is optional for ACTIVE) |
-| The user is an ADMIN | 403 `FORBIDDEN` (admins are not suspended from this screen) |
+| `status` is SUSPENDED and `reason` is empty (only spaces count as empty) | 400 `REASON_REQUIRED` (the reason is optional for ACTIVE) |
+| `reason` is longer than 500 characters | 400 `VALIDATION_FAILED` |
 | The user does not exist (or is DELETED) | 404 `USER_NOT_FOUND` |
+| The user is an ADMIN | 403 `FORBIDDEN` (admins are not suspended from this screen) |
+
+When the user already has this status, the answer is 200 with the user and nothing is saved (no second `audit_logs` row).
 
 Backend rules when a user is suspended:
 
 - The user cannot log in (after a correct password the login answers 403 `ACCOUNT_SUSPENDED`) and all their refresh tokens are revoked
-  (`refresh_tokens.revoked_at`) in the same transaction. An access token that is already out works until it expires.
+  (`refresh_tokens.revoked_at`) in the same transaction. An access token that is already out works until it expires
+  (60 minutes at most), so the user can still make a booking in that time.
 - Listings of a suspended owner are hidden from tenants. P2, **required before real launch**.
 - Telling the user about the suspension (notification or email). P2.
 

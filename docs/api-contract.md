@@ -147,7 +147,8 @@ Mock column above in the same PR.
 - T38: the Listings page uses the real API. Its mock is deleted.
 - T37: the Users list, stats and suspend use the real API. Their mocks are deleted.
 - Overview (T50) keeps its mock until its endpoints exist.
-- `nav-counts` and the "Mock only (Later)" Overview data stay mock until there is an endpoint.
+- `nav-counts` and the "Mock only (Later)" Overview data have no endpoint. The web hides them when the Overview uses the real
+  API.
 - `VITE_USE_MOCK` is removed when the last mock is gone.
 
 ## Overview (T50)
@@ -219,9 +220,10 @@ The owner dashboard is not part of this contract. It comes after the demo (W30).
   Here `lateOwners` is only the number.
 - `plans` always has PRO, STARTER and TRIAL, also with `count` 0. PRO and STARTER count ACTIVE subscriptions, TRIAL counts
   TRIALING. `price` is `plans.price_monthly`. The web writes the plan names.
-- `trialsEndingNext7Days` = TRIALING subscriptions with `current_period_end` in the next 7 days after `asOf`.
+- `trialsEndingNext7Days` = TRIALING subscriptions with `current_period_end` after `asOf`, up to and including `asOf` + 7 days.
 - `signups` = TENANT and OWNER users created inside the `range`.
-- `startedTrial` = subscriptions with `started_at` inside the `range`.
+- `startedTrial` = subscriptions with `started_at` inside the `range`. `started_at` is the start of the trial, a payment
+  does not change it.
 - Users with status DELETED and their subscriptions are not counted.
 - `ownerJourney` counts inside the `range`. `totalUsers` and `subscriptionHealth` are the situation now (`asOf`).
 
@@ -230,7 +232,7 @@ The owner dashboard is not part of this contract. It comes after the demo (W30).
 ```json
 {
   "range": "30d",
-  "activeListings": { "value": 3462, "change": 12.5 },
+  "activeListings": { "value": 3462, "change": null },
   "pausedListings": 142,
   "submissions": {
     "submitted": 24,
@@ -262,14 +264,15 @@ The owner dashboard is not part of this contract. It comes after the demo (W30).
 
 - `activeListings` counts status ACTIVE.
 - `pausedListings` counts status PAUSED. It also counts listings paused for another reason (admin or report), because the
-  database does not keep the reason. The Overview shows it next to late owners.
+  database does not keep the reason.
 - `submissions` is about today in Cambodia time (Asia/Phnom_Penh), it does not use `range`. `submitted` = listings
   created today (`created_at`). A listing that the owner sends again is not counted.
 - `submissions.flagged` = the listings of `submitted` with an unresolved flag. `flags` counts the unresolved flags of these
   listings by `type`. A type with no flag is not in the list.
 - `casesFromSystem` = `listing_flags` with `resolved = false`.
 - `publishedFirstListing` = owners whose first APPROVE (`moderation_logs`) is inside the `range`.
-- `riskExceptions`: at most 4 listings with unresolved flags, HIGH first, then newest.
+- `riskExceptions`: at most 4 listings with unresolved flags, HIGH first, then newest by the `created_at` of the
+  listing, then the highest id.
   Only system flags. "Reported by tenant" is not in the API for now (it would need auth data), it stays in the mock only.
 - `level` = HIGH when the listing has 2 or more unresolved flags or has BANNED_PHONE, otherwise MEDIUM.
 - `code` = `JN-` + listing id.
@@ -293,13 +296,14 @@ Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields are built in two ste
 { "range": "30d", "ownersWithFirstBooking": 87 }
 ```
 
-`ownersWithFirstBooking` = owners whose first booking ever was created inside the `range`.
+`ownersWithFirstBooking` = owners whose first booking ever was created inside the `range`. Bookings of
+every status count, also CANCELLED.
 
 ### Mock only (Later)
 
 No real endpoint and no new table for these. The web gets them from `src/api/mock/` and the shape below is only
 the shape the mock follows.
-The Overview hides the revenue chart, Recent activity and Export for now (see Overview).
+With the real API the Overview hides them all (see Overview).
 
 **MRR 12-month series** (chart "Monthly revenue"):
 `{ "series": [{ "month": "2025-10", "value": 18200 }, ...] }` with 12 items, oldest first.

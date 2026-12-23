@@ -6,6 +6,7 @@ import CardHeader from '../../components/CardHeader'
 import CardStatus from '../../components/CardStatus'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
+import { formatNumber } from '../../lib/format'
 
 const CATEGORIES = {
   RENTAL: { icon: House, tile: 'bg-rental-subtle', color: 'text-rental' },
@@ -13,7 +14,7 @@ const CATEGORIES = {
   TRAVEL: { icon: Car, tile: 'bg-travel-subtle', color: 'text-travel' },
 }
 
-const LEVEL_TONES = { HIGH: 'danger', MEDIUM: 'warning', REPORTED: 'warning' }
+const LEVEL_TONES = { HIGH: 'danger', MEDIUM: 'warning' }
 
 function RiskRow({ item }) {
   const { t } = useI18n()
@@ -25,8 +26,7 @@ function RiskRow({ item }) {
   // High risk listings get a red icon, the others keep the category colour
   const iconColor = item.level === 'HIGH' ? 'text-danger' : color
 
-  // Reported listings have no flags, they show the report reason instead
-  const reasons = item.level === 'REPORTED' ? [t('overview.reason.REPORTED')] : item.flags.map((flag) => t(`overview.reason.${flag.type}`, { percent: flag.percentAboveAverage }))
+  const reasons = item.flags.map((flag) => t(`overview.reason.${flag.type}`, { percent: flag.percentAboveAverage }))
 
   return (
     <Row
@@ -47,24 +47,25 @@ function RiskRow({ item }) {
   )
 }
 
-export default function RiskExceptions({ auth, listings }) {
+export default function RiskExceptions({ listings }) {
   const { t } = useI18n()
+  const { can } = useAuth()
 
   if (!listings.data) return <CardStatus title={t('overview.riskExceptions')} sources={[listings]} />
 
-  // Open cases = reports from users (auth) + system checks (listings)
-  const openCases = auth.data ? auth.data.casesFromUsers + listings.data.casesFromSystem : null
+  const { casesFromSystem, riskExceptions } = listings.data
 
   return (
     <Card className="flex flex-col gap-4 p-5">
       <CardHeader
         title={t('overview.riskExceptions')}
-        badge={openCases !== null && t('overview.openBadge', { count: openCases })}
-        actionLabel={t('overview.viewAll')}
+        badge={t('overview.openBadge', { count: formatNumber(casesFromSystem) })}
+        actionLabel={can('REPORTS_MANAGE') ? t('overview.viewAll') : undefined}
         actionTo="/reports"
       />
 
-      {listings.data.riskExceptions.map((item) => (
+      {riskExceptions.length === 0 && <p className="text-sm text-muted">{t('table.empty')}</p>}
+      {riskExceptions.map((item) => (
         <RiskRow key={item.listingId} item={item} />
       ))}
     </Card>

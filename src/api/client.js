@@ -2,9 +2,6 @@ import { clearSession, loadSession } from '../lib/session'
 
 const baseUrl = import.meta.env.VITE_API_URL
 
-// true = api files return mock data. Set VITE_USE_MOCK=false to call the Gateway.
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
-
 // The login steps. They are public, so they never send the token and their 401 never ends the session.
 const LOGIN_PATHS = ['/api/admin/auth/login', '/api/admin/auth/mfa', '/api/admin/auth/mfa/resend']
 

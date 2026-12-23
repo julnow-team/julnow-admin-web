@@ -1,32 +1,10 @@
-import { apiClient, USE_MOCK } from './client'
-import {
-  getAuthStatsMock,
-  getBookingStatsMock,
-  getListingStatsMock,
-  getRecentActivityMock,
-  getRevenueSeriesMock,
-} from './mock/overview'
+import { apiClient } from './client'
 
-export async function getAuthStats({ range }) {
-  if (USE_MOCK) return getAuthStatsMock(range)
-  return apiClient.get(`/api/admin/auth/stats?range=${range}`)
+// The listing numbers of the Overview come from getListingStats in listings.js
+export async function getAuthStats() {
+  return apiClient.get('/api/admin/auth/stats')
 }
 
-export async function getListingStats({ range }) {
-  if (USE_MOCK) return getListingStatsMock(range)
-  return apiClient.get(`/api/admin/listings/stats?range=${range}`)
-}
-
-export async function getBookingStats({ range }) {
-  if (USE_MOCK) return getBookingStatsMock(range)
-  return apiClient.get(`/api/admin/bookings/stats?range=${range}`)
-}
-
-// No real endpoint for these two yet (mock only, see docs/api-contract.md)
-export async function getRevenueSeries() {
-  return getRevenueSeriesMock()
-}
-
-export async function getRecentActivity() {
-  return getRecentActivityMock()
+export async function getBookingStats() {
+  return apiClient.get('/api/admin/bookings/stats')
 }

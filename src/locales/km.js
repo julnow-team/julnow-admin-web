@@ -297,9 +297,11 @@ export default {
 
   'listings.alert.flagged': 'ត្រូវពិនិត្យ',
   'listings.alert.flaggedTitle': '{count} ទ្រព្យជួលមានបញ្ហា',
+  'listings.alert.flaggedTitle_ONE': '{count} ទ្រព្យជួលមានបញ្ហា',
   'listings.alert.flaggedNote': 'អនុម័ត ស្នើកែ ឬបដិសេធ។',
   'listings.alert.waiting': 'រង់ចាំម្ចាស់',
   'listings.alert.waitingTitle': '{count} ទ្រព្យជួលត្រូវកែប្រែ',
+  'listings.alert.waitingTitle_ONE': '{count} ទ្រព្យជួលត្រូវកែប្រែ',
   'listings.alert.waitingNote': 'ម្ចាស់ត្រូវកែ រួចផ្ញើម្តងទៀត។',
 
   'listings.statusTabs': 'ត្រងតាមស្ថានភាព',

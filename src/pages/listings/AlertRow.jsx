@@ -17,13 +17,16 @@ export default function AlertRow({ stats }) {
     )
   }
 
+  const flagged = data.flaggedPending
+  const waiting = data.byStatus.CHANGES_REQUESTED
+
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <AlertCard
         tone="warning"
         icon={Flag}
         label={t('listings.alert.flagged')}
-        title={t('listings.alert.flaggedTitle', { count: formatNumber(data.flaggedPending) })}
+        title={t(flagged === 1 ? 'listings.alert.flaggedTitle_ONE' : 'listings.alert.flaggedTitle', { count: formatNumber(flagged) })}
         note={t('listings.alert.flaggedNote')}
         to="/listings?status=PENDING_REVIEW&flagged=true"
       />
@@ -31,7 +34,7 @@ export default function AlertRow({ stats }) {
         tone="info"
         icon={UserRoundPen}
         label={t('listings.alert.waiting')}
-        title={t('listings.alert.waitingTitle', { count: formatNumber(data.byStatus.CHANGES_REQUESTED) })}
+        title={t(waiting === 1 ? 'listings.alert.waitingTitle_ONE' : 'listings.alert.waitingTitle', { count: formatNumber(waiting) })}
         note={t('listings.alert.waitingNote')}
         to="/listings?status=CHANGES_REQUESTED"
       />

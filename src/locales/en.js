@@ -297,9 +297,11 @@ export default {
 
   'listings.alert.flagged': 'Flagged for review',
   'listings.alert.flaggedTitle': '{count} listings with flags',
+  'listings.alert.flaggedTitle_ONE': '{count} listing with flags',
   'listings.alert.flaggedNote': 'Approve, request changes or reject.',
   'listings.alert.waiting': 'Waiting for owner',
   'listings.alert.waitingTitle': '{count} listings need changes',
+  'listings.alert.waitingTitle_ONE': '{count} listing needs changes',
   'listings.alert.waitingNote': 'Owners must fix and send again.',
 
   'listings.statusTabs': 'Filter by status',

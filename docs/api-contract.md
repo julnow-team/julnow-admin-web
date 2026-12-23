@@ -91,9 +91,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 
 | Endpoint | Web task | Priority | Mock | Backend |
 |---|---|---|---|---|
-| GET /api/admin/auth/stats | T50 | P1 | needs update | not started |
-| GET /api/admin/listings/stats | T50 | P1 | needs update | Listings page fields done (T31), Overview fields not started |
-| GET /api/admin/bookings/stats | T50 | P1 | needs update | not started |
+| GET /api/admin/auth/stats | T50 | P1 | needs update | not started (W15) |
+| GET /api/admin/listings/stats | T50 | P1 | needs update | Listings page fields done (T31), Overview fields not started (W15) |
+| GET /api/admin/bookings/stats | T50 | P1 | needs update | not started (W15) |
 | MRR 12-month series | T50 | Later | todo | no endpoint |
 | Recent activity | T50 | Later | todo | no endpoint |
 | Export report | T50 | Later | none, the button is disabled | no endpoint |
@@ -147,28 +147,53 @@ Mock column above in the same PR.
 - T38: the Listings page uses the real API. Its mock is deleted.
 - T37: the Users list, stats and suspend use the real API. Their mocks are deleted.
 - Overview (T50) keeps its mock until its endpoints exist.
-- `nav-counts` and the "Mock only (Later)" Overview data stay mock until there is an endpoint.
+- `nav-counts` and the "Mock only (Later)" Overview data have no endpoint. The web hides them when the Overview uses the real
+  API.
 - `VITE_USE_MOCK` is removed when the last mock is gone.
 
 ## Overview (T50)
 
 The Overview page calls the three stats endpoints at the same time. Each section of the page uses its own
-`useApi`, so if one service is down only its sections show an error.
+`useApi`, so if one service is down only its sections show an error. Each service counts only its own data.
+
+| Endpoint | Service | Permission |
+|---|---|---|
+| GET /api/admin/auth/stats | auth-service | OVERVIEW_VIEW |
+| GET /api/admin/listings/stats | listing-service | LISTINGS_VIEW |
+| GET /api/admin/bookings/stats | booking-service | OVERVIEW_VIEW |
+
+No token gets 401 `UNAUTHORIZED`. A caller who is not an ADMIN, or an admin without the permission, gets 403 `FORBIDDEN`.
+An admin without LISTINGS_VIEW (FINANCE): the web does not call the listing stats and does not show their parts.
+
+`range`: only 30 days for now. The parameter is ignored and the response always says `30d`. "Inside the `range`" means
+the last 30 days.
 
 The web puts some numbers together itself:
 
-- Open risk cases = `auth.casesFromUsers` + `listings.casesFromSystem`
-- Owner journey = signups, trial and paid from auth, first listing from listings, first booking from bookings.
-  The percent of each step is the step divided by `signups`.
-- Plan share in Subscription health = plan `count` divided by the sum of all plan counts.
-- Alert cards use the same data: late owners from `subscriptionHealth.lateOwners`, new and flagged listings
-  from `submissions`.
+- Open risk cases = `listings.casesFromSystem`.
+- Owner journey = signups and trial from auth, first listing from listings, first booking from bookings. Counts only,
+  no percent: the steps are not the same group of people.
+- Plan share in Subscription health = plan `count` divided by the sum of all plan counts. When the sum is 0 there is no share.
+- Alert cards: new and flagged listings from `submissions`.
 
-`change` is the percent against the period before. If the backend cannot work it out (for example revenue, which needs
-the PAID invoices, see Payment), it sends `null` and the web hides the badge. Otherwise the web shows the real sign, `+` or `-`.
+`change` is the percent against the period before. If the backend cannot work it out, it sends `null` and the web hides
+the badge and "vs last month". Otherwise the web shows the real sign, `+` or `-`.
 
-Subtitles on the page: Subscription health shows the month of `asOf`. Owner journey shows the label of the chosen
-range ("Last 30 days"), not a month.
+Subtitles on the page: Subscription health shows the month of `asOf`. Owner journey shows "Last 30 days", not a month.
+
+**Not sent for now**, there is no real data for them. The web hides these parts:
+
+| Part of the page | Why |
+|---|---|
+| Monthly revenue card and chart (`monthlyRevenue`) | nothing makes ACTIVE subscriptions or invoices yet |
+| Renewals and revenue at risk (`renewalsNext7Days`, `revenueAtRisk`) | no payments yet |
+| Late owners alert and row | `lateOwners` is sent, but it is always 0 until payments exist |
+| Paid step of the owner journey (`convertedToPaid`) | no paid invoices |
+| Cases from users (`casesFromUsers`) | nothing writes reports yet |
+| Auto-published (`submissions.autoPublished`) | nothing is published by itself |
+| Recent activity, Export, range selector, sidebar badges | no endpoint |
+
+The owner dashboard is not part of this contract. It comes after the demo (W30).
 
 ### GET /api/admin/auth/stats?range=30d
 
@@ -177,42 +202,40 @@ range ("Last 30 days"), not a month.
   "range": "30d",
   "asOf": "2026-09-30T09:00:00Z",
   "totalUsers": { "value": 12847, "change": 8.2 },
-  "monthlyRevenue": { "value": 42698, "change": 11.4 },
-  "paidSubscriptions": { "value": 1818, "change": 8.7, "onTrial": 94 },
+  "paidSubscriptions": { "value": 1818, "change": null, "onTrial": 94 },
   "subscriptionHealth": {
     "plans": [
       { "code": "PRO", "price": 29, "count": 1102 },
       { "code": "STARTER", "price": 15, "count": 716 },
       { "code": "TRIAL", "price": 0, "count": 94 }
     ],
-    "lateOwners": 38,
-    "renewalsNext7Days": 72,
-    "trialsEndingNext7Days": 31,
-    "revenueAtRisk": 850
+    "lateOwners": 0,
+    "trialsEndingNext7Days": 31
   },
-  "ownerJourney": { "signups": 218, "startedTrial": 194, "convertedToPaid": 149 },
-  "casesFromUsers": 25
+  "ownerJourney": { "signups": 218, "startedTrial": 194 }
 }
 ```
 
-- `monthlyRevenue` is the monthly price of all ACTIVE subscriptions added together (1,102 x $29 + 716 x $15 = $42,698).
-- `paidSubscriptions.value` counts ACTIVE subscriptions (Pro and Starter). `onTrial` counts TRIALING.
-- `plans` uses `subscriptions.plan_code` and `plans.price_monthly`. The web writes the plan names.
-- `lateOwners` = owners with a PAST_DUE subscription (late, or paused after the 3 day `grace_until`).
-- `revenueAtRisk` = monthly price of those PAST_DUE subscriptions added together.
-- `casesFromUsers` = `reports` with status OPEN, REVIEWING or ESCALATED.
-- `ownerJourney` counts inside the `range`. `subscriptionHealth` is the situation now (`asOf`).
+- `totalUsers`, `paidSubscriptions` and `lateOwners` have the same rules as `GET /api/admin/users/stats` (see Users).
+  Here `lateOwners` is only the number.
+- `plans` always has PRO, STARTER and TRIAL, also with `count` 0. PRO and STARTER count ACTIVE subscriptions, TRIAL counts
+  TRIALING. `price` is `plans.price_monthly`. The web writes the plan names.
+- `trialsEndingNext7Days` = TRIALING subscriptions with `current_period_end` after `asOf`, up to and including `asOf` + 7 days.
+- `signups` = TENANT and OWNER users created inside the `range`.
+- `startedTrial` = subscriptions with `started_at` inside the `range`. `started_at` is the start of the trial, a payment
+  does not change it.
+- Users with status DELETED and their subscriptions are not counted.
+- `ownerJourney` counts inside the `range`. `totalUsers` and `subscriptionHealth` are the situation now (`asOf`).
 
 ### GET /api/admin/listings/stats?range=30d
 
 ```json
 {
   "range": "30d",
-  "activeListings": { "value": 3462, "change": 12.5 },
+  "activeListings": { "value": 3462, "change": null },
   "pausedListings": 142,
   "submissions": {
     "submitted": 24,
-    "autoPublished": 0,
     "flagged": 7,
     "flags": [
       { "type": "DUPLICATE_PHOTOS", "count": 3 },
@@ -241,12 +264,15 @@ range ("Last 30 days"), not a month.
 
 - `activeListings` counts status ACTIVE.
 - `pausedListings` counts status PAUSED. It also counts listings paused for another reason (admin or report), because the
-  database does not keep the reason. The Overview shows it next to late owners.
-- `submissions` is about today, it does not use `range`. `autoPublished` is always 0: nothing is published by itself,
-  an admin approves every new listing. `flagged` = listings submitted today with an unresolved flag.
+  database does not keep the reason.
+- `submissions` is about today in Cambodia time (Asia/Phnom_Penh), it does not use `range`. `submitted` = listings
+  created today (`created_at`). A listing that the owner sends again is not counted.
+- `submissions.flagged` = the listings of `submitted` with an unresolved flag. `flags` counts the unresolved flags of these
+  listings by `type`. A type with no flag is not in the list.
 - `casesFromSystem` = `listing_flags` with `resolved = false`.
-- `publishedFirstListing` = owners whose first listing became ACTIVE inside the `range`.
-- `riskExceptions`: at most 4 listings with unresolved flags, HIGH first, then newest.
+- `publishedFirstListing` = owners whose first APPROVE (`moderation_logs`) is inside the `range`.
+- `riskExceptions`: at most 4 listings with unresolved flags, HIGH first, then newest by the `created_at` of the
+  listing, then the highest id.
   Only system flags. "Reported by tenant" is not in the API for now (it would need auth data), it stays in the mock only.
 - `level` = HIGH when the listing has 2 or more unresolved flags or has BANNED_PHONE, otherwise MEDIUM.
 - `code` = `JN-` + listing id.
@@ -262,7 +288,7 @@ Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields are built in two ste
 | Task | Fields |
 |---|---|
 | T31 | `range` (always `30d`), `activeListings` (`change` is `null`), `pausedListings`, `byStatus`, `flaggedPending` |
-| T50 | `submissions`, `casesFromSystem`, `publishedFirstListing`, `riskExceptions`. Not sent before T50. |
+| W15 | `submissions`, `casesFromSystem`, `publishedFirstListing`, `riskExceptions`. Not sent before W15. |
 
 ### GET /api/admin/bookings/stats?range=30d
 
@@ -270,12 +296,14 @@ Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields are built in two ste
 { "range": "30d", "ownersWithFirstBooking": 87 }
 ```
 
-`ownersWithFirstBooking` = owners whose first booking was created inside the `range`.
+`ownersWithFirstBooking` = owners whose first booking ever was created inside the `range`. Bookings of
+every status count, also CANCELLED.
 
 ### Mock only (Later)
 
 No real endpoint and no new table for these. The web gets them from `src/api/mock/` and the shape below is only
 the shape the mock follows.
+With the real API the Overview hides them all (see Overview).
 
 **MRR 12-month series** (chart "Monthly revenue"):
 `{ "series": [{ "month": "2025-10", "value": 18200 }, ...] }` with 12 items, oldest first.

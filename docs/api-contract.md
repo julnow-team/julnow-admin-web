@@ -660,8 +660,9 @@ What happens, all in one transaction:
 After it:
 
 - The email and phone are free at once. Login with them gives `LOGIN_INVALID`.
-- The app removes its token after the 204. auth-service answers 401 to the old token at once, but listing-service and
-  booking-service accept it until it runs out (60 minutes at most), the same as for a suspended user.
+- **Old token:** the delete revokes all refresh tokens, and auth-service answers 401 at once. But an access token that was
+  already issued still works in listing-service and booking-service until it runs out, at most 60 minutes. This is the
+  same as for a suspended user. The app deletes its token after the 204.
 - Bookings already made stay as they are, with the guest name, email and phone, because the owner needs them. The app says
   this before the delete. Reports by or about the user stay too.
 - Owners can't delete yet: their listings would stay visible. An owner delete that also hides the listings is a later

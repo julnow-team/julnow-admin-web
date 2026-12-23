@@ -27,8 +27,6 @@ export function listingErrorText(error, t) {
       return t('listings.error.planExpired')
     case 'OWNER_SUSPENDED':
       return t('listings.error.ownerSuspended')
-    case 'FORBIDDEN':
-      return t('error.forbidden')
     case 'AUTH_SERVICE_UNAVAILABLE':
       return t('listings.error.authDown')
     default:

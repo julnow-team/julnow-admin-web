@@ -14,6 +14,7 @@ export default function SearchField({ value, onChange, placeholder, label, class
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
+      maxLength={100}
       aria-label={label ?? placeholder}
       className={`w-70 ${className}`}
       trailing={

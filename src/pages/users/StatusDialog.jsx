@@ -9,7 +9,8 @@ import { useI18n } from '../../lib/i18n'
 
 // Asks before a user is suspended (with a reason) or reactivated.
 // change = { user, status } where status is the new status, or null when the dialog is closed.
-export default function StatusDialog({ change, onClose, onDone }) {
+// onStale runs when the user is gone, so the page loads the list again.
+export default function StatusDialog({ change, onClose, onDone, onStale }) {
   const { t } = useI18n()
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(false)
@@ -47,6 +48,7 @@ export default function StatusDialog({ change, onClose, onDone }) {
       onDone(updated)
     } catch (problem) {
       setError(problem)
+      if (problem.code === 'USER_NOT_FOUND') onStale()
     } finally {
       setLoading(false)
     }

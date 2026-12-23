@@ -863,7 +863,7 @@ The drawer. The list does not carry this data.
   The fields are the same as in the public detail (`GET /api/listings/{id}`): `property` has `bedrooms`, `bathrooms`,
   `sizeM2`, `floor`, `facing`, `furnished`, `buildingAgeYears`, `petFriendly`, `bedType`, and `vehicle` has `make`,
   `model`, `year`, `spec`. Both are `null` when the listing has no details saved.
-- `amenities` is an empty list for now. T29 decides if it sends names or codes.
+- `amenities` is an empty list for now. There is no amenities table yet.
 - `photos` are sorted by `sortOrder` (0 is the cover, at most 10). `duplicate` is `true` when the `content_hash` of the photo is the
   same as a photo of **another** listing.
 - `owner.trust` has the same rule as the Users page (FLAGGED, VERIFIED, UNVERIFIED). `memberSince` is `users.created_at`.
@@ -923,7 +923,7 @@ Backend rules, one transaction in listing-service:
 1. Check the status and the reason as in the tables above.
 2. Change `listings.status` and `updated_at`.
 3. Set `resolved = true` on **all** unresolved `listing_flags` of the listing. The admin handled them, so the case is closed and the
-   Overview "open cases" number goes down. If the owner sends the listing again, the checks run again and make new flags.
+   Overview "open cases" number goes down. The checks are not built yet, so a listing that the owner sends again gets no new flags.
 4. Write one row in `moderation_logs`: `listing_id`, `admin_id` (from `X-User-Id`), `action`, `reason` (`null` for APPROVE).
 
 After the commit the backend writes the owner's notification in booking-service (see the next section).
@@ -932,10 +932,9 @@ The notification is a later task, not in T31.
 
 How listings get their first status (the mobile app calls listing-service, not this file):
 
-- The owner sends a new listing and the checks run. No flag: the listing becomes ACTIVE at once (auto publish, no `moderation_logs` row).
-  One or more flags: PENDING_REVIEW, the flags are saved.
-- The owner edits a CHANGES_REQUESTED listing and sends it again: it always becomes PENDING_REVIEW, even when the checks find nothing,
-  because an admin asked for the change. So a PENDING_REVIEW listing can have no flags.
+- A new listing is always PENDING_REVIEW. It is never published by itself, an admin approves it (see Owner listings).
+- The owner edits a CHANGES_REQUESTED listing and sends it again: it becomes PENDING_REVIEW.
+- The system checks that make flags are not built yet. So a PENDING_REVIEW listing can have no flags.
 
 ### ERD gaps for this page
 
@@ -960,11 +959,11 @@ Short rules for the owner app. The admin side is in the section above.
 |---|---|
 | PENDING_REVIEW | Wait. No editing while the listing is in review. |
 | ACTIVE | Edit as before. (Checks on the edit of a live listing are not decided yet. P2.) |
-| CHANGES_REQUESTED | Edit, then press **Resubmit**. The status becomes PENDING_REVIEW and the checks run again. |
+| CHANGES_REQUESTED | Edit, then press **Resubmit**. The status becomes PENDING_REVIEW. |
 | REJECTED | Final. No editing and no resubmit. The owner creates a new listing. |
 | PAUSED | No editing. The owner cannot reactivate it. |
 
-Resubmit is an owner endpoint (not in this file). Only CHANGES_REQUESTED can be sent again, any other status answers 409.
+Only CHANGES_REQUESTED can be sent again, any other status answers 409 (see Owner listings).
 
 **Reason banner.** For CHANGES_REQUESTED, REJECTED and PAUSED the app shows a banner on the listing with the latest reason.
 The owner listing response must include `moderation`: `{ "action", "reason", "createdAt" }`, the newest row of `moderation_logs` for that listing
@@ -979,13 +978,133 @@ English default and the app does not use it.
 
 | `type` | When | `body` |
 |---|---|---|
-| LISTING_APPROVED | An admin approves a PENDING_REVIEW listing, or the checks find no flag and it is published by itself | empty |
+| LISTING_APPROVED | An admin approves a PENDING_REVIEW listing | empty |
 | LISTING_CHANGES_REQUESTED | An admin asks for changes | the reason |
 | LISTING_REJECTED | An admin rejects the listing | the reason |
 | LISTING_PAUSED | An admin pauses a live listing | the reason |
 | LISTING_REACTIVATED | An admin reactivates a paused listing | empty |
 
 No email and no push message in the MVP. The owner sees the notification in the app.
+
+## Owner listings (mobile)
+
+My Properties, Add and Edit. All in listing-service.
+
+- Needs login with role OWNER. TENANT and ADMIN get 403 `FORBIDDEN`, no login gets 401 `UNAUTHORIZED`.
+- The owner is the logged in user. No endpoint takes an owner id.
+- A listing of another owner and a listing that does not exist give the same 404 `LISTING_NOT_FOUND`.
+
+| Endpoint | Answer |
+|---|---|
+| POST /api/listings | 201, the new listing. The status is always PENDING_REVIEW. |
+| PUT /api/listings/{id} | 200, the saved listing. Only ACTIVE and CHANGES_REQUESTED, the status stays. |
+| POST /api/listings/{id}/resubmit | 200, the listing as PENDING_REVIEW. No body. Only CHANGES_REQUESTED. |
+| GET /api/listings/mine?status=&page=0&size=10 | 200, own listings in every status, newest first (`createdAt`). `size` is 1 to 50. |
+| GET /api/listings/mine/{id} | 200, one own listing in any status. |
+
+### Body of POST and PUT
+
+```json
+{
+  "subcategory": "ROOM",
+  "title": "Studio near AEON Mall",
+  "description": "Quiet room, 5 minutes to AEON Mall ...",
+  "price": 250,
+  "priceUnit": "MONTH",
+  "discountType": "PERCENT",
+  "discountValue": 10,
+  "feeType": "NONE",
+  "feeValue": 0,
+  "maxGuests": 2,
+  "province": "Phnom Penh",
+  "area": "BKK1",
+  "address": "Street 57, BKK1",
+  "latitude": 11.5499,
+  "longitude": 104.9282,
+  "availability": "AVAILABLE",
+  "contact": { "name": "Sok Dara", "phone": "+855 12 345 678", "email": null, "telegram": null },
+  "property": {
+    "bedrooms": 1, "bathrooms": 1, "sizeM2": 28, "floor": "3rd", "facing": "East",
+    "furnished": "FULL", "buildingAgeYears": 5, "petFriendly": false, "bedType": "1 Queen Bed"
+  },
+  "vehicle": null
+}
+```
+
+| Field | Rule |
+|---|---|
+| `subcategory` | Required. An active code from `GET /api/categories`. On PUT it can change only inside the same category. |
+| `title` | Required, at most 150 characters. |
+| `description` | Required, at most 5000 characters. |
+| `price` | Required, USD, 0 or more, at most 10 digits and 2 decimals. |
+| `priceUnit` | HOUR, DAY, NIGHT or MONTH. Empty = the `defaultPriceUnit` of the subcategory. A price per HOUR can not be booked yet. |
+| `discountType`, `discountValue` | NONE (default), PERCENT or AMOUNT. PERCENT is at most 100. With NONE the value is saved as 0. |
+| `feeType`, `feeValue` | Same rules as the discount. |
+| `maxGuests` | 1 to 32767, or empty. |
+| `province` | Required, at most 50. |
+| `area`, `address` | Optional, at most 100 and 255. |
+| `latitude`, `longitude` | Both or none. -90 to 90 and -180 to 180. |
+| `availability` | AVAILABLE or OCCUPIED. Empty = AVAILABLE on POST, no change on PUT. |
+| `contact` | Optional. `name` at most 100, `phone` at most 60, `email` at most 150 (a valid address), `telegram` at most 150. |
+| `property` | Optional, only for RENTAL and STAY. `bedrooms`, `bathrooms`, `buildingAgeYears`: 0 to 32767. `sizeM2`: more than 0, at most 6 digits and 2 decimals. `floor`, `facing`: at most 20. `furnished`: FULL, PARTLY or NONE. `petFriendly`: true or false. `bedType`: at most 50. |
+| `vehicle` | Optional, only for TRAVEL. `make`, `model`: at most 50. `year`: 1900 to 2100. `spec`: at most 255. |
+
+- A text with only spaces counts as empty.
+- PUT replaces the whole listing: the app sends every field again. An optional field that is missing becomes empty.
+- `property` on a TRAVEL listing, or `vehicle` on a RENTAL or STAY listing, gives 400.
+- Other fields (`status`, `ownerId`, `ratingAvg`, `isFeatured`, `moderation`, ...) are ignored.
+- Photos are not part of this body, they have their own upload endpoint (later).
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | A field is missing or wrong, or the query or path value is wrong. |
+| LISTING_NOT_FOUND | 404 | The listing does not exist, or it is not yours. |
+| STATUS_INVALID | 409 | Edit of a PENDING_REVIEW, REJECTED or PAUSED listing, or resubmit of a listing that is not CHANGES_REQUESTED. |
+
+### Own listing
+
+Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fields of the public detail, and also
+`status`, `contact`, `moderation` and `updatedAt`.
+
+```json
+{
+  "id": 31,
+  "title": "Studio near AEON Mall",
+  "description": "Quiet room, 5 minutes to AEON Mall ...",
+  "category": "RENTAL",
+  "subcategory": "ROOM",
+  "status": "CHANGES_REQUESTED",
+  "price": 250.00,
+  "priceUnit": "MONTH",
+  "discountType": "NONE",
+  "discountValue": 0.00,
+  "feeType": "NONE",
+  "feeValue": 0.00,
+  "maxGuests": 2,
+  "province": "Phnom Penh",
+  "area": "BKK1",
+  "address": "Street 57, BKK1",
+  "latitude": 11.549900,
+  "longitude": 104.928200,
+  "availability": "AVAILABLE",
+  "ratingAvg": 0.0,
+  "ratingCount": 0,
+  "contact": { "name": "Sok Dara", "phone": "+855 12 345 678", "email": null, "telegram": null },
+  "photos": [],
+  "property": null,
+  "vehicle": null,
+  "moderation": { "action": "REQUEST_CHANGES", "reason": "Please add real photos.", "createdAt": "2026-12-01T10:00:00Z" },
+  "createdAt": "2026-12-01T08:30:00Z",
+  "updatedAt": "2026-12-01T10:00:00Z"
+}
+```
+
+`moderation` is `null` when no admin has decided yet. See Listing review for the banner.
+
+### Item of GET /api/listings/mine
+
+The usual page shape. One item has the fields of the public list item, and also `status`, `moderation` and `updatedAt`.
+A wrong `status`, `page` or `size` gives 400.
 
 ## Categories (mobile and web)
 

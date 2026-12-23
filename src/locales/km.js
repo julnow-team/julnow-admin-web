@@ -203,9 +203,11 @@ export default {
 
   'users.alert.billing': 'ការបង់ប្រាក់',
   'users.alert.lateOwners': 'ម្ចាស់ {count} នាក់យឺតបង់ប្រាក់',
+  'users.alert.lateOwners_ONE': 'ម្ចាស់ {count} នាក់យឺតបង់ប្រាក់',
   'users.alert.lateNote': 'មាន {days} ថ្ងៃបង់ មុនផ្អាកទ្រព្យជួល។',
   'users.alert.trust': 'សុវត្ថិភាព',
   'users.alert.suspended': 'ផ្អាក {count} គណនី',
+  'users.alert.suspended_ONE': 'ផ្អាក {count} គណនី',
   'users.alert.suspendedNote': 'អ្នកប្រើទាំងនេះចូលមិនបាន។',
 
   'users.roleTabs': 'ត្រងតាមតួនាទី',

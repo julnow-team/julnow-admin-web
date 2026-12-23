@@ -203,9 +203,11 @@ export default {
 
   'users.alert.billing': 'Billing',
   'users.alert.lateOwners': '{count} owners with late payment',
+  'users.alert.lateOwners_ONE': '{count} owner with late payment',
   'users.alert.lateNote': '{days} days to pay before listings pause.',
   'users.alert.trust': 'Trust & safety',
   'users.alert.suspended': '{count} suspended accounts',
+  'users.alert.suspended_ONE': '{count} suspended account',
   'users.alert.suspendedNote': 'These users cannot log in.',
 
   'users.roleTabs': 'Filter by role',

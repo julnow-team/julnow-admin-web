@@ -7,7 +7,6 @@ import { useI18n } from '../../lib/i18n'
 export default function KpiRow({ stats }) {
   const { t } = useI18n()
   const data = stats.data
-  const vsLastMonth = t('users.kpi.vsLastMonth')
 
   if (!data) {
     return (
@@ -19,6 +18,9 @@ export default function KpiRow({ stats }) {
     )
   }
 
+  // Without a change there is nothing to compare, so the text goes too
+  const vsLastMonth = (change) => (change === null ? null : t('users.kpi.vsLastMonth'))
+
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       <KpiCard
@@ -26,21 +28,21 @@ export default function KpiRow({ stats }) {
         value={formatNumber(data.totalUsers.value)}
         icon={Users}
         change={data.totalUsers.change}
-        note={vsLastMonth}
+        note={vsLastMonth(data.totalUsers.change)}
       />
       <KpiCard
         label={t('users.kpi.tenants')}
         value={formatNumber(data.tenants.value)}
         icon={User}
         change={data.tenants.change}
-        note={vsLastMonth}
+        note={vsLastMonth(data.tenants.change)}
       />
       <KpiCard
         label={t('users.kpi.owners')}
         value={formatNumber(data.owners.value)}
         icon={Briefcase}
         change={data.owners.change}
-        note={vsLastMonth}
+        note={vsLastMonth(data.owners.change)}
       />
       <KpiCard
         label={t('users.kpi.paid')}

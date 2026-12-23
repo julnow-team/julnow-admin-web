@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getUsers, getUserStats, HAS_USER_STATS } from '../../api/users'
+import { getUsers, getUserStats } from '../../api/users'
 import PageHeader from '../../components/PageHeader'
 import { useI18n } from '../../lib/i18n'
 import { useToast } from '../../lib/toast'
@@ -47,12 +47,8 @@ export default function UsersPage() {
       <PageHeader title={t('users.title')} subtitle={t('users.subtitle')} />
 
       <div className="flex flex-col gap-6">
-        {HAS_USER_STATS && (
-          <>
-            <KpiRow stats={stats} />
-            <AlertRow stats={stats} />
-          </>
-        )}
+        <KpiRow stats={stats} />
+        <AlertRow stats={stats} />
         <UsersTable
           users={users}
           stats={stats}

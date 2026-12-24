@@ -111,6 +111,10 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
+| PUT /api/listings/{id}/wishlist | mobile (W14) | P2 | none (mobile) | not started (W13) |
+| DELETE /api/listings/{id}/wishlist | mobile (W14) | P2 | none (mobile) | not started (W13) |
+| GET /api/listings/wishlist | mobile (W14) | P2 | none (mobile) | not started (W13) |
+| GET /api/listings/wishlist/ids | mobile (W14) | P2 | none (mobile) | not started (W13) |
 | GET /api/listings/mine | mobile (T29) | P2 | none (mobile) | done (T29) |
 | GET /api/listings/mine/{id} | mobile (T29) | P2 | none (mobile) | done (T29) |
 | POST /api/listings | mobile (T29) | P2 | none (mobile) | done (T29) |
@@ -1340,7 +1344,7 @@ What a guest sees: the listing list and the listing detail. Both are in listing-
 - Only listings with status `ACTIVE`. The status is not in the answer.
 - `category` and `subcategory` are codes. The app takes the names from `GET /api/categories`.
 - Because the token is ignored, these endpoints do not know the user. The wishlist (saved heart) is a separate endpoint that
-  needs login. Later, not built yet.
+  needs login (see Wishlist).
 
 ### GET /api/listings?category=RENTAL&subcategory=ROOM&q=studio&page=0&size=10
 
@@ -1433,6 +1437,56 @@ An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 - The owner id and the contact of the listing (name, phone, email, Telegram) are never sent, because anyone can open this
   endpoint. The tenant sees the contact later, after a confirmed booking.
 - Later: the owner name and photo. They are in auth-service, which has no endpoint for them yet.
+
+## Wishlist (mobile)
+
+The saved listings of the logged in user (the heart in the app). All in listing-service.
+
+- Needs login. TENANT and OWNER can save, an owner can also save an own listing. ADMIN gets 403 `FORBIDDEN`,
+  no login gets 401 `UNAUTHORIZED`.
+- The user is the logged in user. No endpoint takes a user id.
+- Only an `ACTIVE` listing can be saved.
+
+| Endpoint | Answer |
+|---|---|
+| PUT /api/listings/{id}/wishlist | 204, no body. Saving a saved listing again is also 204, it stays saved once. |
+| DELETE /api/listings/{id}/wishlist | 204, no body. Also 204 when the listing is not saved or the id does not exist. |
+| GET /api/listings/wishlist?category=&page=0&size=10 | 200, the saved listings, last saved first. |
+| GET /api/listings/wishlist/ids | 200, the ids of the saved listings. No paging. |
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `category` | all | Category code, as on the public list. An unknown code gives an empty list. |
+| `page` | 0 | Starts at 0. |
+| `size` | 10 | 1 to 50. |
+
+`GET /api/listings/wishlist` uses the usual page shape. One item is the same as an item of the public list
+(`GET /api/listings`).
+
+`GET /api/listings/wishlist/ids`:
+
+```json
+{ "listingIds": [31, 12] }
+```
+
+- A saved listing that is no longer `ACTIVE` stays saved, but the list and `ids` do not show it (`totalItems` does not
+  count it). It comes back when it is `ACTIVE` again. DELETE still works for it.
+- An `OCCUPIED` listing stays in the list, `availability` says it.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | The path or query value is wrong. |
+| LISTING_NOT_FOUND | 404 | PUT only: the listing does not exist or is not `ACTIVE`. |
+
+### Heart in the app
+
+The public endpoints do not know the user, so the list and detail do not say if a listing is saved.
+
+- After login, and on app start with a session, the app calls `ids` once and keeps the ids. A card or the detail shows
+  a full heart when its id is there.
+- On tap the app changes the heart at once, then calls PUT or DELETE. On an error it changes the heart back.
+- On logout the app clears the ids.
+- A guest sees an empty heart, a tap opens the login.
 
 ## Internal endpoints (service to service)
 

@@ -111,10 +111,10 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/categories | T10 | P1 | none (mobile and web) | not started |
 | GET /api/listings | T12 | P1 | none (mobile) | done (T12) |
 | GET /api/listings/{id} | T13 | P1 | none (mobile) | done (T13) |
-| PUT /api/listings/{id}/wishlist | mobile (W14) | P2 | none (mobile) | not started (W13) |
-| DELETE /api/listings/{id}/wishlist | mobile (W14) | P2 | none (mobile) | not started (W13) |
-| GET /api/listings/wishlist | mobile (W14) | P2 | none (mobile) | not started (W13) |
-| GET /api/listings/wishlist/ids | mobile (W14) | P2 | none (mobile) | not started (W13) |
+| PUT /api/listings/{id}/wishlist | mobile (W14) | P2 | none (mobile) | done (W13) |
+| DELETE /api/listings/{id}/wishlist | mobile (W14) | P2 | none (mobile) | done (W13) |
+| GET /api/listings/wishlist | mobile (W14) | P2 | none (mobile) | done (W13) |
+| GET /api/listings/wishlist/ids | mobile (W14) | P2 | none (mobile) | done (W13) |
 | GET /api/listings/mine | mobile (T29) | P2 | none (mobile) | done (T29) |
 | GET /api/listings/mine/{id} | mobile (T29) | P2 | none (mobile) | done (T29) |
 | POST /api/listings | mobile (T29) | P2 | none (mobile) | done (T29) |
@@ -1475,8 +1475,9 @@ The saved listings of the logged in user (the heart in the app). All in listing-
 
 | `code` | Status | When |
 |---|---|---|
-| VALIDATION_FAILED | 400 | The path or query value is wrong. |
+| VALIDATION_FAILED | 400 | A query value is wrong, or `id` is too big. |
 | LISTING_NOT_FOUND | 404 | PUT only: the listing does not exist or is not `ACTIVE`. |
+| NOT_FOUND | 404 | `id` is not a number. |
 
 ### Heart in the app
 

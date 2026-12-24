@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ImageOff } from 'lucide-react'
+import { photoUrl } from '../../api/client'
 import Badge from '../../components/Badge'
 import { useI18n } from '../../lib/i18n'
 
@@ -14,7 +15,7 @@ function Photo({ url, className }) {
       </span>
     )
   }
-  return <img src={url} alt="" className={`object-cover ${className}`} onError={() => setFailedUrl(url)} />
+  return <img src={photoUrl(url)} alt="" className={`object-cover ${className}`} onError={() => setFailedUrl(url)} />
 }
 
 // The cover and the thumbnails of a listing. A photo that matches another listing has a red border.

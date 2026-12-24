@@ -2,6 +2,11 @@ import { clearSession, loadSession } from '../lib/session'
 
 const baseUrl = import.meta.env.VITE_API_URL
 
+// Uploaded photos come as a path like /api/listings/photos/x.jpg, so they need the Gateway URL in front
+export function photoUrl(url) {
+  return url?.startsWith('/') ? `${baseUrl}${url}` : url
+}
+
 // The login steps. They are public, so they never send the token and their 401 never ends the session.
 const LOGIN_PATHS = ['/api/admin/auth/login', '/api/admin/auth/mfa', '/api/admin/auth/mfa/resend']
 

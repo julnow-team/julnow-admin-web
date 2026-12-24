@@ -145,6 +145,12 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/subscriptions/invoices | mobile (S1) | P1 | none (not the admin web) | done (S0) |
 | GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | done (S0) |
 | GET /api/admin/auth/outbox | S3 | P1 | none | done (S0) |
+| GET /api/subscriptions/plans | mobile (S1) | P1 | none (not the admin web) | not started (S1) |
+| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | not started (S1) |
+| POST /api/admin/auth/billing/run | Postman (S1) | P1 | none | not started (S1) |
+| GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | not started (S1) |
+| POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | not started (S1) |
+| POST /internal/owners/{id}/listings/reinstate | auth-service (S1) | P1 | none | not started (S1) |
 
 ### Mock removal
 
@@ -867,7 +873,7 @@ Some data is in other services. listing-service asks for it, it never reads thei
 | Data | Service | Used for |
 |---|---|---|
 | Owner name, avatar, trust, member since | auth-service (batch by owner ids) | `owner` in the list and the drawer, admin name in `history` |
-| Owner plan status | auth-service | the `OWNER_PLAN_EXPIRED` check when a listing is reactivated |
+| Owner plan and listing limit | auth-service | the `PLAN_REQUIRED` and `LISTING_LIMIT` checks of APPROVE (S1) |
 | Owner notification | booking-service (`notifications`) | after each moderation action |
 
 If auth-service does not answer, the listing still comes back and `owner` is `null`. The web shows "-".
@@ -875,8 +881,7 @@ If auth-service does not answer, the listing still comes back and `owner` is `nu
 **Not built yet, comes in T31b.** Until then:
 
 - `owner` is always `null` and `adminName` in `history` is always `null`.
-- The `OWNER_SUSPENDED` and `OWNER_PLAN_EXPIRED` checks do not run, so these two codes are not sent.
-- With T31b, APPROVE answers 503 `AUTH_SERVICE_UNAVAILABLE` when auth-service is down. The other actions still work.
+- The `OWNER_SUSPENDED` check does not run, so this code is not sent.
 
 The owner notification is not built either, it is a later task.
 
@@ -1020,7 +1025,8 @@ The drawer. The list does not carry this data.
   The raw `detail` text is not sent. The percent and the average come from the price check. How far above the average is a flag
   is a backend setting, not decided in this file.
 - `history` is the `moderation_logs` of the listing, newest first. `adminName` comes from auth-service (`null` if it does not answer).
-  `reason` is `null` for APPROVE.
+  `reason` is `null` for APPROVE. A pause for BILLING is not in the history, no admin did it.
+- `pauseReason` (S1) is ADMIN or BILLING when the status is PAUSED, else `null`.
 - 404 `LISTING_NOT_FOUND` when the listing does not exist. An id that is too big for the database gives 400 `VALIDATION_FAILED`.
 
 ### POST /api/admin/listings/{id}/moderation
@@ -1050,17 +1056,21 @@ Which action is allowed for which status:
 | The user is not an ADMIN, or does not have LISTINGS_MODERATE | 403 `FORBIDDEN` |
 | The listing does not exist | 404 `LISTING_NOT_FOUND` |
 | The action is not allowed for the current status (also when another admin already handled it) | 409 `STATUS_INVALID` |
-| APPROVE on PAUSED and the owner's subscription is EXPIRED (or CANCELLED and its period has ended) | 409 `OWNER_PLAN_EXPIRED` (T31b) |
+| APPROVE and the owner has no running plan (`listingLimit` is 0) | 403 `PLAN_REQUIRED` (S1) |
+| APPROVE and the owner already has as many ACTIVE listings as the plan allows | 409 `LISTING_LIMIT` (S1) |
 | APPROVE (publish or reactivate) and the owner is SUSPENDED | 409 `OWNER_SUSPENDED` (T31b) |
-| APPROVE and auth-service is down | 503 `AUTH_SERVICE_UNAVAILABLE` (T31b) |
+| APPROVE and auth-service is down or answers wrong | 503 `AUTH_SERVICE_UNAVAILABLE` (S1). Nothing changes, try again later. |
 
 On the 409 `STATUS_INVALID` the web reloads the row and says the listing was already reviewed.
-APPROVE is allowed on every PAUSED listing for now. The payment task sets the rule for listings paused for late payment.
+APPROVE is the only way a listing becomes ACTIVE (publish and reactivate), so the plan is checked only here. The status is
+checked first, then the plan. The other actions don't need auth-service. Two admins who approve two listings of one owner at
+the same time can't pass the limit.
+Listings that are already ACTIVE stay ACTIVE when they are over the limit, only the next APPROVE is refused.
 
 Backend rules, one transaction in listing-service:
 
 1. Check the status and the reason as in the tables above.
-2. Change `listings.status` and `updated_at`.
+2. Change `listings.status` and `updated_at`. PAUSE sets `pause_reason` = ADMIN, APPROVE clears it.
 3. Set `resolved = true` on **all** unresolved `listing_flags` of the listing. The admin handled them, so the case is closed and the
    Overview "open cases" number goes down. The checks are not built yet, so a listing that the owner sends again gets no new flags.
 4. Write one row in `moderation_logs`: `listing_id`, `admin_id` (from `X-User-Id`), `action`, `reason` (`null` for APPROVE).
@@ -1080,7 +1090,7 @@ How listings get their first status (the mobile app calls listing-service, not t
 | Gap | Decision |
 |---|---|
 | No draft status | Drafts live in the mobile app. Not shown in the admin. |
-| The database does not keep why a listing is PAUSED (admin, report or late payment) | The web shows "Paused". The drawer history shows the reason when an admin paused it. |
+| Why a listing is PAUSED | `listings.pause_reason` (S1): ADMIN or BILLING. The drawer history shows the text when an admin paused it. |
 | No internal note for admins (`moderation_logs.reason` is shown to the owner) | Not in the MVP. Later: a `note` column in `moderation_logs` with a new Flyway file. |
 | `subcategories.code` seed: the ERD notes and the data dictionary only name ROOM, HOTEL and MOTO | The 9 codes come from the project proposal (table 1.1), listed in the field notes above. Please use them in the seed. The web shows the code when it has no text for it. |
 | No currency column | USD is assumed. |
@@ -1108,7 +1118,8 @@ Only CHANGES_REQUESTED can be sent again, any other status answers 409 (see Owne
 The owner listing response must include `moderation`: `{ "action", "reason", "createdAt" }`, the newest row of `moderation_logs` for that listing
 (`null` when there is none). The reason is free text that the admin typed (Khmer or English). The app shows it as it is.
 Show the banner only when the action matches the status: REQUEST_CHANGES with CHANGES_REQUESTED, REJECT with REJECTED, PAUSE with PAUSED.
-A PAUSED listing with no matching PAUSE log was paused by the system for late payment. Then the app says to check the plan, with no reason.
+A PAUSED listing with `pauseReason` = BILLING was paused by the system because the owner has no running plan. Then the app says to
+check the plan, with no reason. It comes back by itself after the owner pays.
 
 **Notifications.** The backend writes one row in `notifications` for the owner (`related_type` = `LISTING`, `related_id` = the listing id,
 tap opens the listing). `type` tells the app what to write. The app writes the title from `type` in the owner's language.
@@ -1203,7 +1214,7 @@ My Properties, Add and Edit. All in listing-service.
 ### Own listing
 
 Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fields of the public detail, and also
-`status`, `contact`, `moderation` and `updatedAt`. Each photo also has its `id`.
+`status`, `pauseReason`, `contact`, `moderation` and `updatedAt`. Each photo also has its `id`.
 
 ```json
 {
@@ -1213,6 +1224,7 @@ Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fiel
   "category": "RENTAL",
   "subcategory": "ROOM",
   "status": "CHANGES_REQUESTED",
+  "pauseReason": null,
   "price": 250.00,
   "priceUnit": "MONTH",
   "discountType": "NONE",
@@ -1241,10 +1253,11 @@ Answer of POST, PUT, resubmit and `GET /api/listings/mine/{id}`. It has the fiel
 ```
 
 `moderation` is `null` when no admin has decided yet. See Listing review for the banner.
+`pauseReason` (S1) is ADMIN or BILLING when the status is PAUSED, else `null`.
 
 ### Item of GET /api/listings/mine
 
-The usual page shape. One item has the fields of the public list item, and also `status`, `moderation` and `updatedAt`.
+The usual page shape. One item has the fields of the public list item, and also `status`, `pauseReason`, `moderation` and `updatedAt`.
 A wrong `status`, `page` or `size` gives 400.
 
 ### Photos of an own listing
@@ -1499,8 +1512,9 @@ The public endpoints do not know the user, so the list and detail do not say if 
 
 Not for the web or the mobile app. The caller goes to the service directly, the Gateway has no route for `/internal/**`.
 
-- Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in both services.
-  Only listing-service has a default, in its `dev` profile. booking-service has none, not even in `dev`, and does not start without it.
+- Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in auth-service,
+  listing-service and booking-service. listing-service and auth-service (S1) have the same default in their `dev` profile.
+  booking-service has none, not even in `dev`. Without a secret a service does not start.
 - No secret or a wrong one gives 401 `UNAUTHORIZED`. The `X-User-*` headers and a user token are not read here.
 
 ### GET /internal/listings/{id}
@@ -1529,6 +1543,32 @@ listing-service, for booking-service.
 - The money fields are the stored values in USD. listing-service does not calculate a total.
 - `maxGuests` can be `null`.
 - 404 `LISTING_NOT_FOUND` when the listing does not exist, 409 `LISTING_NOT_AVAILABLE` when it is not ACTIVE.
+
+### GET /internal/owners/{id}/plan (S1)
+
+auth-service, for listing-service. `id` is the user id of the owner.
+
+```json
+{ "ownerId": 12, "planCode": "STARTER", "status": "ACTIVE", "endsAt": "2027-02-04T08:30:00Z", "listingLimit": 5 }
+```
+
+- `listingLimit` is `plans.max_active_listings`: TRIAL 5, STARTER 5, PRO 10. It is only given while the subscription is TRIALING or
+  ACTIVE and `endsAt` is not over. In every other case it is 0.
+- A user without a subscription, or an unknown id, gives 200 with `planCode`, `status` and `endsAt` = `null` and `listingLimit` 0.
+
+### POST /internal/owners/{id}/listings/pause and /reinstate (S1)
+
+listing-service, for auth-service. No body. Both answer `{ "changed": 3 }`, the number of listings that changed.
+
+| Endpoint | What it does |
+|---|---|
+| pause | Every ACTIVE listing of the owner becomes PAUSED with `pause_reason` = BILLING. Only when the subscription is EXPIRED, else `changed` is 0. |
+| reinstate | PAUSED listings with reason BILLING become ACTIVE again, the oldest first, until `listingLimit` is reached. The rest stays PAUSED. |
+
+- listing-service asks `GET /internal/owners/{id}/plan` first. So a call that comes late or twice never does something wrong.
+- A listing that an admin paused (reason ADMIN) never changes here.
+- A pause does not touch bookings. Bookings that exist stay valid, only new ones are refused (`LISTING_NOT_AVAILABLE`).
+- 503 `AUTH_SERVICE_UNAVAILABLE` when auth-service does not answer. Nothing changes.
 
 ## Bookings (mobile)
 
@@ -1663,6 +1703,9 @@ All of it is in **auth-service** (8081), database `julnow_auth`.
 | GET /api/subscriptions/invoices | OWNER, own invoices |
 | GET /api/subscriptions/invoices/{id} | OWNER, own invoice |
 | GET /api/admin/auth/outbox | ADMIN with PAYMENTS_VIEW |
+| GET /api/subscriptions/plans (S1) | every logged in user |
+| GET /api/subscriptions/me (S1) | OWNER |
+| POST /api/admin/auth/billing/run (S1) | ADMIN with PAYMENTS_MANAGE |
 
 The owner is always the user of the token. The role and the status are read from the database, not from the token.
 Errors of all the OWNER endpoints:
@@ -1794,6 +1837,8 @@ Charges a saved card for the full amount of the invoice.
   Otherwise they start now. An owner who pays during the trial is ACTIVE at once, with `endsAt` = end of the trial + 30 days.
 - `periodStart` and `periodEnd` follow the same rule. They are worked out at checkout and again when the invoice is paid.
 - The payment, the invoice, the subscription and the outbox row are saved together or not at all.
+- After that (S1) the backend asks listing-service to reinstate the listings paused for BILLING. When listing-service does not
+  answer, the payment stays and the answer is still 200. The billing job tries again.
 - Two taps at the same time charge once: the second one gets `INVOICE_NOT_PAYABLE`. If the answer got lost, the app reads the invoice again.
 
 ### Invoices and their payments
@@ -1839,9 +1884,60 @@ There is no mail server. An email is a row in `outbox` and one log line with the
 - One email for each payment. The text is English and has at most the plan, the amount, the brand and the last 4.
 - An OTP code, a password or a reset link never goes into the outbox, because admins can read it.
 
-### Not in S0
+### Plans and the own plan (S1)
 
-- S1: plan choice in the app, listing limits, end of the trial.
-- S2: renewal, late payment (3 days), retries and pausing the listings. `graceDays` (3) is sent in `users/stats`.
+The free trial starts with `POST /api/auth/upgrade-to-owner` (T26), without a card. That endpoint does not change. An owner who wants
+STARTER or PRO starts the trial too, then adds a test card and pays (checkout, pay). The trial days are kept.
+
+`GET /api/subscriptions/plans`, for the plan choice in the app, the cheapest first:
+
+```json
+{
+  "items": [
+    { "code": "TRIAL", "name": "Trial", "priceMonthly": 0.00, "listingLimit": 5, "trialDays": 14 },
+    { "code": "STARTER", "name": "Starter", "priceMonthly": 15.00, "listingLimit": 5, "trialDays": 0 },
+    { "code": "PRO", "name": "Pro", "priceMonthly": 29.00, "listingLimit": 10, "trialDays": 0 }
+  ]
+}
+```
+
+`GET /api/subscriptions/me`, for the plan card. The errors are the ones of all the OWNER endpoints:
+
+```json
+{ "planCode": "TRIAL", "status": "TRIALING", "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-05T08:30:00Z", "listingLimit": 5 }
+```
+
+- `listingLimit` has the same rule as in `GET /internal/owners/{id}/plan`, so it is 0 when the plan is over.
+- The app works out the days left from `endsAt`. The listings used are `totalItems` of `GET /api/listings/mine?status=ACTIVE&size=1`.
+
+### Billing job (S1)
+
+auth-service runs it every hour. It looks for subscriptions that are TRIALING and whose `current_period_end` is over:
+
+| Case | What happens |
+|---|---|
+| The owner has a default card | A STARTER invoice is made (or the open one becomes STARTER) and charged once, the same way as pay. |
+| The charge works | ACTIVE, STARTER, 30 days from now. |
+| The charge fails | The failed payment and its email are saved. The subscription does not change and is not charged again by the job. The late rules come with S2. |
+| No card | EXPIRED, and the listings of the owner are paused (BILLING). No email yet. |
+| The owner is suspended | Never charged, the same as no card. |
+
+- The trial never turns into PRO by itself, also when the owner had an open PRO invoice. PRO is only paid by the owner.
+- `invoices.attempt_count` is 1 after the charge of the job. An invoice with 1 or more is skipped, so a second run changes nothing.
+- Each owner is one transaction. A problem with one owner does not stop the others.
+- The calls to listing-service come after the commit. Each run sends pause again for EXPIRED owners and reinstate for ACTIVE owners,
+  so a call that failed is repaired within an hour.
+- The renewal of a paid plan is S2.
+
+`POST /api/admin/auth/billing/run` runs the same job now, for the demo and tests. No body, permission PAYMENTS_MANAGE. The role, status and
+permission of the admin are read from the database. It does not move the time: only trials that are really over change.
+
+```json
+{ "charged": 1, "failed": 0, "expired": 2, "listingCallsFailed": 0 }
+```
+
+### Not in S1
+
+- S2: renewal, late payment (3 days), retries. `graceDays` (3) is sent in `users/stats`.
 - S3: the admin pages for subscriptions, payments and invoices, and changing the plan.
 - P2: card and KHQR payment of a booking.

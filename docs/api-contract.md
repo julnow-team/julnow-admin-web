@@ -1704,6 +1704,7 @@ returns 201 with the saved card:
 ```
 
 - `cardNumber` is digits only, the app removes the spaces.
+- An owner can save 5 cards at most.
 - Adding a card does not charge it. The two failing cards can be saved too, they fail when they are charged.
 - The first card is the default. A later card is not.
 - `GET` returns `{ "items": [ … ] }`, the default card first, then the newest. No paging.
@@ -1716,6 +1717,7 @@ returns 201 with the saved card:
 | TEST_CARD_ONLY | 400 | The number is not one of the test cards. |
 | CARD_EXPIRED | 400 | The expiry month is over. |
 | PAYMENT_METHOD_EXISTS | 409 | The owner already has this card. |
+| PAYMENT_METHOD_LIMIT | 409 | The owner already has 5 cards. |
 | PAYMENT_METHOD_NOT_FOUND | 404 | No such card for this owner. |
 
 ### POST /api/subscriptions/checkout
@@ -1734,8 +1736,8 @@ returns 200 with the invoice:
   "planCode": "PRO",
   "amount": 29.00,
   "status": "PENDING",
-  "periodStart": "2026-12-24",
-  "periodEnd": "2027-01-23",
+  "periodStart": "2027-01-05",
+  "periodEnd": "2027-02-04",
   "createdAt": "2026-12-24T08:30:00Z",
   "paidAt": null
 }
@@ -1744,7 +1746,7 @@ returns 200 with the invoice:
 - `amount` is `plans.price_monthly` at that moment. The client never sends an amount.
 - An owner has at most one PENDING invoice. A second checkout uses the same one and gives it the new plan and amount.
 - A subscription that is TRIALING, PAST_DUE, CANCELLED or EXPIRED can check out STARTER or PRO.
-- An ACTIVE one can only renew the same plan, in the last 3 days of the period. Changing the plan in the middle of a paid period is S3.
+- An ACTIVE one can only renew the same plan, in the last 3 days of the period. Changing the plan in the middle of a paid period comes with S3.
 
 | `code` | Status | When |
 |---|---|---|
@@ -1765,12 +1767,12 @@ Charges a saved card for the full amount of the invoice.
 {
   "invoice": {
     "id": 77, "planCode": "PRO", "amount": 29.00, "status": "PAID",
-    "periodStart": "2026-12-24", "periodEnd": "2027-01-23",
+    "periodStart": "2027-01-05", "periodEnd": "2027-02-04",
     "createdAt": "2026-12-24T08:30:00Z", "paidAt": "2026-12-24T08:31:00Z"
   },
   "subscription": {
     "planCode": "PRO", "status": "ACTIVE",
-    "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-23T08:31:00Z"
+    "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-02-04T08:30:00Z"
   }
 }
 ```
@@ -1783,11 +1785,14 @@ Charges a saved card for the full amount of the invoice.
 | CARD_DECLINED | 402 | The card was declined. |
 | INSUFFICIENT_FUNDS | 402 | Not enough money on the card. |
 
-- Every charge that reaches the mock gateway is saved as a payment, also a failed one.
+- The amount is the one saved on the invoice. The body has no amount.
+- Every charge that reaches the mock gateway is saved as a payment, also a failed one that answers 402.
 - After a 402 the invoice stays PENDING and the subscription does not change. The owner can try again or use another card.
 - When it is paid, the subscription gets the plan of the invoice, status ACTIVE, 30 days, `grace_until` = null and
-  `cancel_at_period_end` = false. A renewal starts at the old `current_period_end`. A first payment, or a payment after
-  the period ended, starts now. The days left of a trial are not carried over.
+  `cancel_at_period_end` = false.
+- The 30 days start at the old `current_period_end` when the trial or the paid period is still running, so no day is lost.
+  Otherwise they start now. An owner who pays during the trial is ACTIVE at once, with `endsAt` = end of the trial + 30 days.
+- `periodStart` and `periodEnd` follow the same rule. They are worked out at checkout and again when the invoice is paid.
 - The payment, the invoice, the subscription and the outbox row are saved together or not at all.
 - Two taps at the same time charge once: the second one gets `INVOICE_NOT_PAYABLE`. If the answer got lost, the app reads the invoice again.
 
@@ -1801,7 +1806,7 @@ An item is the invoice of checkout. `size` is 1 to 50.
 ```json
 {
   "id": 77, "planCode": "PRO", "amount": 29.00, "status": "PAID",
-  "periodStart": "2026-12-24", "periodEnd": "2027-01-23",
+  "periodStart": "2027-01-05", "periodEnd": "2027-02-04",
   "createdAt": "2026-12-24T08:30:00Z", "paidAt": "2026-12-24T08:31:00Z",
   "payments": [
     { "id": 102, "amount": 29.00, "status": "SUCCEEDED", "failureCode": null, "brand": "VISA", "last4": "4242", "reference": "MOCK-7f3a9c21d04e", "createdAt": "2026-12-24T08:31:00Z" },
@@ -1838,5 +1843,5 @@ There is no mail server. An email is a row in `outbox` and one log line with the
 
 - S1: plan choice in the app, listing limits, end of the trial.
 - S2: renewal, late payment (3 days), retries and pausing the listings. `graceDays` (3) is sent in `users/stats`.
-- S3: the admin pages for subscriptions, payments and invoices.
+- S3: the admin pages for subscriptions, payments and invoices, and changing the plan.
 - P2: card and KHQR payment of a booking.

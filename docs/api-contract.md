@@ -48,7 +48,7 @@ Example numbers come from the Figma Overview screen.
 | `/api/auth/**` (mobile) | auth-service (8081) |
 | `/api/categories`, `/api/listings/**` | listing-service (8082) |
 | `/api/admin/bookings/**`, `/api/bookings/**` | booking-service (8083) |
-| `/api/subscriptions/**` (JWT), `/api/payments/payway/callback` (public, PayWay) | auth-service (8081) |
+| `/api/subscriptions/**` | auth-service (8081) |
 
 The Gateway only routes and checks the JWT. It does not collect data from the services.
 `/internal/**` is only for calls between services. It never gets a route in the Gateway (see Internal endpoints).
@@ -136,9 +136,15 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | GET /api/bookings/me | mobile | P1 | none (not the admin web) | done (W3) |
 | GET /api/bookings/{id} | mobile | P1 | none (not the admin web) | done (W3) |
-| POST /api/subscriptions/checkout | mobile | P1 | none (not the admin web) | not started |
-| GET /api/subscriptions/invoices/{id} | mobile | P1 | none (not the admin web) | not started |
-| POST /api/payments/payway/callback | PayWay | P1 | none | not started |
+| GET /api/auth/me/payment-methods | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| POST /api/auth/me/payment-methods | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| PUT /api/auth/me/payment-methods/{id}/default | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| DELETE /api/auth/me/payment-methods/{id} | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| POST /api/subscriptions/checkout | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| POST /api/subscriptions/invoices/{id}/pay | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| GET /api/subscriptions/invoices | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
+| GET /api/admin/auth/outbox | S3 | P1 | none | not started (S0) |
 
 ### Mock removal
 
@@ -1640,111 +1646,197 @@ Answer 200: the same fields as the answer of POST /api/bookings.
 
 ## Payment (owner subscriptions)
 
-Owners pay for Starter and Pro with ABA PayWay KHQR. We build with the PayWay sandbox first and change to the
-production keys later (only the backend settings change). The Admin web does not call these endpoints. The mobile app does.
-The admin only sees the result in the Users page (`plan` and `billing`) and in the Overview numbers.
+Owners pay for Starter and Pro with a **test card**. No bank and no real money: a mock payment gateway inside auth-service
+answers like a real one. The app shows "Test mode" on every payment screen and never asks for a real card.
+ABA PayWay is for after the demo. The `payway_*` and `qr_*` columns of `invoices` stay empty until then.
 
-All of it is in **auth-service** (8081): `subscriptions`, `plans` and `invoices` are in `julnow_auth`.
+All of it is in **auth-service** (8081), database `julnow_auth`.
 
-### Flow
+| Endpoint | Who |
+|---|---|
+| GET /api/auth/me/payment-methods | OWNER |
+| POST /api/auth/me/payment-methods | OWNER |
+| PUT /api/auth/me/payment-methods/{id}/default | OWNER, own card |
+| DELETE /api/auth/me/payment-methods/{id} | OWNER, own card |
+| POST /api/subscriptions/checkout | OWNER |
+| POST /api/subscriptions/invoices/{id}/pay | OWNER, own invoice and own card |
+| GET /api/subscriptions/invoices | OWNER, own invoices |
+| GET /api/subscriptions/invoices/{id} | OWNER, own invoice |
+| GET /api/admin/auth/outbox | ADMIN with PAYMENTS_VIEW |
 
-1. The owner picks a plan in the app. `POST /api/subscriptions/checkout` creates an invoice (PENDING) and asks PayWay for a KHQR.
-2. The app shows the QR. The owner pays with any KHQR bank app.
-3. PayWay calls our callback. The backend checks the payment with PayWay, then the invoice becomes PAID and the
-   subscription becomes ACTIVE for 30 days.
-4. The app polls `GET /api/subscriptions/invoices/{id}` until the invoice is PAID (or the QR time is over).
-5. Renewal: 3 days before `current_period_end` a daily job creates the next invoice (PENDING) for the same plan.
-   The owner pays it with a new QR.
-6. If the invoice is still unpaid at `current_period_end`, the subscription becomes PAST_DUE and `grace_until` = period end +
-   `graceDays` (3). If it is still unpaid at `grace_until`, the subscription becomes EXPIRED and the owner's listings are paused.
-   Pausing the listings is a call to listing-service. It is P2, but **required before real launch** (for now the job only changes the subscription).
+The owner is always the user of the token. The role and the status are read from the database, not from the token.
+Errors of all the OWNER endpoints:
 
-When an invoice is paid: `status` = ACTIVE, `grace_until` = null and the period is 30 days. A renewal paid before the end
-starts at the old `current_period_end`. A first payment, or a payment after the period ended, starts now. The days left of a
-trial are not carried over.
+| `code` | Status | When |
+|---|---|---|
+| UNAUTHORIZED | 401 | No token, or the account is deleted. |
+| ACCOUNT_SUSPENDED | 403 | The account is suspended. |
+| FORBIDDEN | 403 | A tenant or an admin. |
 
-### Endpoints
+A card or an invoice of another owner gives the same 404 as one that does not exist.
 
-| Endpoint | Who calls it | Gateway | What it does |
-|---|---|---|---|
-| POST /api/subscriptions/checkout | mobile app (OWNER) | JWT | Body `{ "planCode": "PRO" }`. Creates the invoice and the QR. |
-| GET /api/subscriptions/invoices/{id} | mobile app (OWNER, own invoice) | JWT | Status check. |
-| POST /api/payments/payway/callback | PayWay | public, no JWT | PayWay tells us the payment result. |
+### Test cards
 
-`POST /api/subscriptions/checkout` returns:
+| Number | Brand | Result of a charge |
+|---|---|---|
+| 4242 4242 4242 4242 | VISA | success |
+| 4000 0000 0000 0002 | VISA | `CARD_DECLINED` |
+| 4000 0000 0000 9995 | VISA | `INSUFFICIENT_FUNDS` |
+
+- Every other number gives 400 `TEST_CARD_ONLY`, so a real card can't be saved by mistake.
+- The backend saves only the brand and the last 4 digits. The full number is never saved, logged or sent back, also not in
+  an error message.
+- The CVV is never sent. The app can show the field and check that it has 3 digits, then it drops the value.
+- The expiry date is checked when the card is added and is not saved.
+
+### Payment methods
+
+`POST /api/auth/me/payment-methods`
+
+```json
+{ "cardNumber": "4242424242424242", "expMonth": 12, "expYear": 2028 }
+```
+
+returns 201 with the saved card:
+
+```json
+{ "id": 5, "brand": "VISA", "last4": "4242", "isDefault": true, "createdAt": "2026-12-24T08:30:00Z" }
+```
+
+- `cardNumber` is digits only, the app removes the spaces.
+- Adding a card does not charge it. The two failing cards can be saved too, they fail when they are charged.
+- The first card is the default. A later card is not.
+- `GET` returns `{ "items": [ … ] }`, the default card first, then the newest. No paging.
+- `PUT …/{id}/default` has no body and returns the card. The old default is not the default any more.
+- `DELETE …/{id}` returns 204. If it was the default, the newest card left becomes the default. Old payments keep their brand and last 4.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | A field is missing or wrong. |
+| TEST_CARD_ONLY | 400 | The number is not one of the test cards. |
+| CARD_EXPIRED | 400 | The expiry month is over. |
+| PAYMENT_METHOD_EXISTS | 409 | The owner already has this card. |
+| PAYMENT_METHOD_NOT_FOUND | 404 | No such card for this owner. |
+
+### POST /api/subscriptions/checkout
+
+Creates the invoice. It does not charge anything.
+
+```json
+{ "planCode": "PRO" }
+```
+
+returns 200 with the invoice:
 
 ```json
 {
-  "invoiceId": 77,
+  "id": 77,
   "planCode": "PRO",
-  "amount": 29,
+  "amount": 29.00,
   "status": "PENDING",
-  "qrString": "00020101021230...",
-  "qrExpiresAt": "2026-12-01T08:45:00Z"
+  "periodStart": "2026-12-24",
+  "periodEnd": "2027-01-23",
+  "createdAt": "2026-12-24T08:30:00Z",
+  "paidAt": null
 }
 ```
 
-- The owner's `planCode` must be STARTER or PRO. TRIAL gives 400 `PLAN_INVALID`.
-- If the owner already has a PENDING invoice, the backend uses it. When its QR has expired it makes a new QR on the same
-  invoice. If the owner picked a different plan, the invoice gets the new `plan_code` and `amount` and a new QR.
-  So there is never more than one PENDING invoice, and an expired QR never makes a new invoice.
-- **A new QR replaces the old one (expired or plan change): the backend closes the old PayWay transaction first**, with the
-  old `payway_tran_id`, so the old QR cannot be paid. Then it makes the new transaction. Order:
-  1. Ask PayWay for the old transaction. If it was already paid, handle it like a callback (see below) and stop.
-  2. Close the old transaction. If PayWay cannot close it, no new QR is made, the answer is 502 `PAYMENT_UNAVAILABLE`.
-  3. Only then save the new `payway_tran_id`, `qr_string` and `qr_expires_at` on the invoice.
-- `tran_id` starts with `JN<invoiceId>-` and ends with a short unique text (PayWay allows 20 characters at most).
-  The backend reads the invoice id from it, so a callback for an old `tran_id` still finds its invoice.
-- `amount` is `plans.price_monthly` at that moment. The app draws the QR image from `qrString`.
-- Errors: 400 `PLAN_INVALID`, 409 `ALREADY_SUBSCRIBED` (the same plan is ACTIVE and not near its end), 502 `PAYMENT_UNAVAILABLE`
-  (PayWay did not answer).
+- `amount` is `plans.price_monthly` at that moment. The client never sends an amount.
+- An owner has at most one PENDING invoice. A second checkout uses the same one and gives it the new plan and amount.
+- A subscription that is TRIALING, PAST_DUE, CANCELLED or EXPIRED can check out STARTER or PRO.
+- An ACTIVE one can only renew the same plan, in the last 3 days of the period. Changing the plan in the middle of a paid period is S3.
 
-`GET /api/subscriptions/invoices/{id}` returns `{ "invoiceId": 77, "status": "PENDING", "paidAt": null, "qrExpiresAt": "..." }`.
-`status`: PENDING, PAID, FAILED. While the invoice is PENDING and the callback has not come, the backend asks PayWay itself
-(check transaction), so a lost callback does not block the owner.
-
-`POST /api/payments/payway/callback` (called by PayWay):
-
-- The route is public because PayWay has no JWT. So the backend **never trusts the body**. It reads `tran_id`, calls PayWay
-  "check transaction" with the secret keys, and only a confirmed success marks the invoice PAID.
-- It is safe to call many times (PayWay may send the same callback again): only a PENDING invoice changes, the rest returns 200 and does nothing.
-- Unknown `tran_id` returns 404, nothing changes.
-- **The callback checks the amount.** The money PayWay confirms must equal `invoices.amount`, and the `tran_id` must be the
-  invoice's current `payway_tran_id`. If PayWay reports a payment for an old `tran_id` (a QR that was replaced) or the amount is
-  different, the backend does **not** activate the subscription and does not change the invoice status. It writes the reason
-  in `invoices.review_note` (for example `OLD_TRAN_ID` or `AMOUNT_MISMATCH 25.00 / 29.00`) and answers 200.
-  An admin looks at it and refunds or fixes it by hand. There is no admin screen for this yet, the invoices with a
-  `review_note` are found with a query.
-- Declined or cancelled payment: invoice FAILED. A QR that is only expired stays PENDING, the owner asks for a new QR on the same invoice.
-- PayWay needs a public HTTPS address for the callback. In the sandbox on a laptop use a tunnel. The PayWay `merchant_id` and
-  keys are in the backend environment, never in the repo and never in the web or the app.
-
-### Invoice and subscription values
-
-- `invoices.status`: PENDING (waiting for payment), PAID, FAILED, REFUNDED (not used in the MVP).
-- An invoice becomes FAILED only when PayWay reports a failed payment. Then the owner starts a new checkout (a new invoice).
-  A QR that expired does not fail the invoice. `invoices.attempt_count` is not used by this flow, it stays 0.
-- `subscriptions.status` does not change. An owner gets a TRIALING subscription at the upgrade to owner (T26).
-  Paying moves the same row to ACTIVE with the new `plan_code`. If the trial ended unpaid it is EXPIRED and a new payment
-  makes it ACTIVE again.
-- `graceDays` is a backend setting (3). It is sent in `users/stats` so the web does not hard code it.
-
-### Database changes needed
-
-`invoices` and `subscriptions` in `JulNow_ERD_v3_all.sql` (database `julnow_auth`) miss a few things.
-One new migration file in auth-service (never edit an old one). The `invoices` table is still empty, so `NOT NULL` is safe.
-
-| Table | Add | Why |
+| `code` | Status | When |
 |---|---|---|
-| invoices | `plan_code VARCHAR(10) NOT NULL` + foreign key to `plans (code)` | The plan the owner is buying. The subscription may still be TRIAL while the owner pays for PRO. |
-| invoices | `payway_tran_id VARCHAR(20) UNIQUE` | Our transaction id sent to PayWay. The callback finds the invoice with it. A new QR gets a new id. |
-| invoices | `qr_string TEXT` | The KHQR text, so the app can show the same QR again. |
-| invoices | `qr_expires_at TIMESTAMPTZ` | When the QR stops working. |
-| invoices | `payway_ref VARCHAR(50)` | The approval code PayWay returns when paid. For support and refunds. |
-| invoices | `review_note VARCHAR(255)` | Not empty = a payment that needs an admin (old QR paid, or wrong amount). See the callback rules. |
-| invoices | `CREATE UNIQUE INDEX ... ON invoices (subscription_id) WHERE status = 'PENDING'` | At most one open invoice per subscription (no double charge). |
+| PLAN_INVALID | 400 | The plan is not STARTER or PRO. |
+| ALREADY_SUBSCRIBED | 409 | The subscription is ACTIVE and this is not a renewal in the last 3 days. |
 
-`paid_at`, `amount`, `status`, `attempt_count`, `period_start` and `period_end` already exist. `subscriptions` has everything
-needed (`status`, `current_period_end`, `grace_until`, `cancel_at_period_end`), nothing to add.
-The reports index from the Users decision (`reports (target_type, target_id, status)`) goes in the same migration or a second one.
-Also change the comment on `invoices` in the ERD from `[Later]` to `[P1]`.
+### POST /api/subscriptions/invoices/{id}/pay
+
+Charges a saved card for the full amount of the invoice.
+
+```json
+{ "paymentMethodId": 5 }
+```
+
+200 when the charge worked:
+
+```json
+{
+  "invoice": {
+    "id": 77, "planCode": "PRO", "amount": 29.00, "status": "PAID",
+    "periodStart": "2026-12-24", "periodEnd": "2027-01-23",
+    "createdAt": "2026-12-24T08:30:00Z", "paidAt": "2026-12-24T08:31:00Z"
+  },
+  "subscription": {
+    "planCode": "PRO", "status": "ACTIVE",
+    "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-23T08:31:00Z"
+  }
+}
+```
+
+| `code` | Status | When |
+|---|---|---|
+| INVOICE_NOT_FOUND | 404 | No such invoice for this owner. |
+| PAYMENT_METHOD_NOT_FOUND | 404 | No such card for this owner. |
+| INVOICE_NOT_PAYABLE | 409 | The invoice is not PENDING, for example it is already paid. |
+| CARD_DECLINED | 402 | The card was declined. |
+| INSUFFICIENT_FUNDS | 402 | Not enough money on the card. |
+
+- Every charge that reaches the mock gateway is saved as a payment, also a failed one.
+- After a 402 the invoice stays PENDING and the subscription does not change. The owner can try again or use another card.
+- When it is paid, the subscription gets the plan of the invoice, status ACTIVE, 30 days, `grace_until` = null and
+  `cancel_at_period_end` = false. A renewal starts at the old `current_period_end`. A first payment, or a payment after
+  the period ended, starts now. The days left of a trial are not carried over.
+- The payment, the invoice, the subscription and the outbox row are saved together or not at all.
+- Two taps at the same time charge once: the second one gets `INVOICE_NOT_PAYABLE`. If the answer got lost, the app reads the invoice again.
+
+### Invoices and their payments
+
+`GET /api/subscriptions/invoices?page=0&size=10` returns `{ items, page, size, totalItems, totalPages }`, newest first.
+An item is the invoice of checkout. `size` is 1 to 50.
+
+`GET /api/subscriptions/invoices/{id}` returns the invoice with all its payments, newest first (404 `INVOICE_NOT_FOUND`):
+
+```json
+{
+  "id": 77, "planCode": "PRO", "amount": 29.00, "status": "PAID",
+  "periodStart": "2026-12-24", "periodEnd": "2027-01-23",
+  "createdAt": "2026-12-24T08:30:00Z", "paidAt": "2026-12-24T08:31:00Z",
+  "payments": [
+    { "id": 102, "amount": 29.00, "status": "SUCCEEDED", "failureCode": null, "brand": "VISA", "last4": "4242", "reference": "MOCK-7f3a9c21d04e", "createdAt": "2026-12-24T08:31:00Z" },
+    { "id": 101, "amount": 29.00, "status": "FAILED", "failureCode": "CARD_DECLINED", "brand": "VISA", "last4": "0002", "reference": "MOCK-1b88e2f05a6d", "createdAt": "2026-12-24T08:30:40Z" }
+  ]
+}
+```
+
+- Invoice `status`: PENDING, PAID, FAILED, REFUNDED. In S0 only PENDING and PAID are used. FAILED comes with the billing job (S2).
+- Payment `status`: SUCCEEDED, FAILED. `failureCode`: CARD_DECLINED, INSUFFICIENT_FUNDS, or `null`.
+- `invoices.attempt_count` counts the automatic retries of S2, not the taps of the owner.
+
+### Outbox (simulated email)
+
+There is no mail server. An email is a row in `outbox` and one log line with the id and the type (no address, no text).
+
+`GET /api/admin/auth/outbox?page=0&size=10`, permission PAYMENTS_VIEW, newest first, `size` 1 to 50:
+
+```json
+{
+  "items": [
+    { "id": 9, "userId": 12, "toEmail": "dara@example.com", "type": "PAYMENT_FAILED",
+      "subject": "Your JulNow payment failed", "body": "…", "createdAt": "2026-12-24T08:30:40Z" }
+  ],
+  "page": 0, "size": 10, "totalItems": 1, "totalPages": 1
+}
+```
+
+- `type` in S0: PAYMENT_SUCCEEDED, PAYMENT_FAILED. S2 adds the late payment emails.
+- One email for each payment. The text is English and has at most the plan, the amount, the brand and the last 4.
+- An OTP code, a password or a reset link never goes into the outbox, because admins can read it.
+
+### Not in S0
+
+- S1: plan choice in the app, listing limits, end of the trial.
+- S2: renewal, late payment (3 days), retries and pausing the listings. `graceDays` (3) is sent in `users/stats`.
+- S3: the admin pages for subscriptions, payments and invoices.
+- P2: card and KHQR payment of a booking.

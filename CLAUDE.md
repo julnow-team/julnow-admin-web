@@ -13,7 +13,7 @@ npm run build    # must pass before a PR
 
 ## Folders
 
-- `src/api/` calls to the Gateway. Pages whose backend API does not exist yet return mock data with the same shape as the real API. Pages never hold mock data. Mock data lives in `src/api/mock/`, switched by `VITE_USE_MOCK`. The login and `/api/admin/me` always use the real API.
+- `src/api/` calls to the Gateway. Pages never hold made up data, a part with no endpoint is hidden.
 - `docs/api-contract.md` the endpoints and shapes. `docs/TEAM-GUIDE.md` the steps to build a screen. Pages load data with `useApi` (`src/lib/useApi.js`).
 - `src/components/` shared UI. `layout/` has Sidebar, TopBar, AdminLayout.
 - `src/pages/<screen>/` one folder per screen.
@@ -77,7 +77,7 @@ Dialogs are in section 1951:14757 (e.g. Suspend 1951:14758).
 ## Next
 
 1. T20: shared components (Button, Badge, Input, Search, Select, Table, Pagination, Dialog, Card)
-2. T21: Login + MFA screens (UI, mock API)
+2. T21: Login + MFA screens (UI)
 3. T37: Users page (search, filter, suspend dialog)
 4. T38: Listings review (approve, request changes, reject)
 5. T50: Overview (KPIs, charts)

@@ -136,15 +136,15 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | GET /api/bookings/me | mobile | P1 | none (not the admin web) | done (W3) |
 | GET /api/bookings/{id} | mobile | P1 | none (not the admin web) | done (W3) |
-| GET /api/auth/me/payment-methods | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| POST /api/auth/me/payment-methods | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| PUT /api/auth/me/payment-methods/{id}/default | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| DELETE /api/auth/me/payment-methods/{id} | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| POST /api/subscriptions/checkout | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| POST /api/subscriptions/invoices/{id}/pay | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| GET /api/subscriptions/invoices | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | not started (S0) |
-| GET /api/admin/auth/outbox | S3 | P1 | none | not started (S0) |
+| GET /api/auth/me/payment-methods | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| POST /api/auth/me/payment-methods | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| PUT /api/auth/me/payment-methods/{id}/default | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| DELETE /api/auth/me/payment-methods/{id} | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| POST /api/subscriptions/checkout | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| POST /api/subscriptions/invoices/{id}/pay | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| GET /api/subscriptions/invoices | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | done (S0) |
+| GET /api/admin/auth/outbox | S3 | P1 | none | done (S0) |
 
 ### Mock removal
 
@@ -1746,7 +1746,7 @@ returns 200 with the invoice:
 - `amount` is `plans.price_monthly` at that moment. The client never sends an amount.
 - An owner has at most one PENDING invoice. A second checkout uses the same one and gives it the new plan and amount.
 - A subscription that is TRIALING, PAST_DUE, CANCELLED or EXPIRED can check out STARTER or PRO.
-- An ACTIVE one can only renew the same plan, in the last 3 days of the period. Changing the plan in the middle of a paid period comes with S3.
+- An ACTIVE one whose period is still running can only renew the same plan, in the last 3 days. Changing the plan in the middle of a paid period comes with S3.
 
 | `code` | Status | When |
 |---|---|---|

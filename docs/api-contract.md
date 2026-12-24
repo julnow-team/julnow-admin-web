@@ -1,9 +1,7 @@
 # Admin API contract (draft)
 
-The Admin web was built first with mock data. This file is the agreement between the web and the backend.
-The mock files in `src/api/mock/` must return exactly these shapes. Backend builds the endpoints from this file.
-If a shape changes, change this file, the mock and the page in the same PR.
-Mocks are removed one by one when the real endpoint is ready, see Mock removal.
+This file is the agreement between the web and the backend. Backend builds the endpoints from this file.
+If a shape changes, change this file and the page in the same PR.
 
 Example numbers come from the Figma Overview screen.
 
@@ -87,18 +85,18 @@ Only the services read these headers. The web and the mobile app never send them
 
 ## Status
 
-Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real endpoint yet.
+Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the web hides the part.
 
 | Endpoint | Web task | Priority | Mock | Backend |
 |---|---|---|---|---|
-| GET /api/admin/auth/stats | T50 | P1 | needs update | not started (W15) |
-| GET /api/admin/listings/stats | T50 | P1 | needs update | Listings page fields done (T31), Overview fields not started (W15) |
-| GET /api/admin/bookings/stats | T50 | P1 | needs update | not started (W15) |
-| MRR 12-month series | T50 | Later | todo | no endpoint |
-| Recent activity | T50 | Later | todo | no endpoint |
-| Export report | T50 | Later | none, the button is disabled | no endpoint |
+| GET /api/admin/auth/stats | T50 | P1 | removed in T50 | done (W15) |
+| GET /api/admin/listings/stats | T50 | P1 | removed in T50 | done (T31, W15) |
+| GET /api/admin/bookings/stats | T50 | P1 | removed in T50 | done (W15) |
+| MRR 12-month series | T50 | Later | removed in T50 | no endpoint |
+| Recent activity | T50 | Later | removed in T50 | no endpoint |
+| Export report | T50 | Later | none, the button is hidden | no endpoint |
 | GET /api/admin/me | T21 | P1 | removed in T21 | done (T70) |
-| GET /api/admin/nav-counts | T20 | Later | done (`navigation.js`), mock only | no endpoint |
+| GET /api/admin/nav-counts | T20 | Later | removed in T50 | no endpoint |
 | POST /api/admin/auth/login | T21 | P1 | removed in T21 | done (T08) |
 | POST /api/admin/auth/mfa | T21 | P1 | removed in T21 | done (T08) |
 | POST /api/admin/auth/mfa/resend | T21 | P1 | removed in T21 | done (T08) |
@@ -140,16 +138,13 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = mock only, no real en
 
 ### Mock removal
 
-Mocks go away one by one. When an endpoint is built, the task that builds it also deletes its mock and changes the
-Mock column above in the same PR.
+The web has no mock data any more. Each mock was deleted when its page changed to the real API.
 
 - T21: login, mfa, resend and `/api/admin/me` use the real API. Their mocks are deleted.
 - T38: the Listings page uses the real API. Its mock is deleted.
 - T37: the Users list, stats and suspend use the real API. Their mocks are deleted.
-- Overview (T50) keeps its mock until its endpoints exist.
-- `nav-counts` and the "Mock only (Later)" Overview data have no endpoint. The web hides them when the Overview uses the real
-  API.
-- `VITE_USE_MOCK` is removed when the last mock is gone.
+- T50: the Overview uses the three stats endpoints. The last mocks and `VITE_USE_MOCK` are deleted.
+- `nav-counts` and the Overview parts under "Later (no endpoint)" have no endpoint, the web hides them.
 
 ## Overview (T50)
 
@@ -273,7 +268,7 @@ The owner dashboard is not part of this contract. It comes after the demo (W30).
 - `publishedFirstListing` = owners whose first APPROVE (`moderation_logs`) is inside the `range`.
 - `riskExceptions`: at most 4 listings with unresolved flags, HIGH first, then newest by the `created_at` of the
   listing, then the highest id.
-  Only system flags. "Reported by tenant" is not in the API for now (it would need auth data), it stays in the mock only.
+  Only system flags. "Reported by tenant" is not in the API for now (it would need auth data), it is for later.
 - `level` = HIGH when the listing has 2 or more unresolved flags or has BANNED_PHONE, otherwise MEDIUM.
 - `code` = `JN-` + listing id.
 - Each flag is data, not a sentence. The web writes the sentence with `t()`, the same as Recent activity.
@@ -283,12 +278,12 @@ The owner dashboard is not part of this contract. It comes after the demo (W30).
 
 The Listings page reads more fields from this endpoint (`byStatus`, `flaggedPending`), see Listings (T38).
 
-Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields are built in two steps:
+Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields were built in two steps:
 
 | Task | Fields |
 |---|---|
 | T31 | `range` (always `30d`), `activeListings` (`change` is `null`), `pausedListings`, `byStatus`, `flaggedPending` |
-| W15 | `submissions`, `casesFromSystem`, `publishedFirstListing`, `riskExceptions`. Not sent before W15. |
+| W15 | `submissions`, `casesFromSystem`, `publishedFirstListing`, `riskExceptions` |
 
 ### GET /api/admin/bookings/stats?range=30d
 
@@ -299,11 +294,10 @@ Needs LISTINGS_VIEW, without it 403 `FORBIDDEN`. The fields are built in two ste
 `ownersWithFirstBooking` = owners whose first booking ever was created inside the `range`. Bookings of
 every status count, also CANCELLED.
 
-### Mock only (Later)
+### Later (no endpoint)
 
-No real endpoint and no new table for these. The web gets them from `src/api/mock/` and the shape below is only
-the shape the mock follows.
-With the real API the Overview hides them all (see Overview).
+No real endpoint and no new table for these, the Overview hides them all (see Overview). The shapes below are only
+a first idea for later.
 
 **MRR 12-month series** (chart "Monthly revenue"):
 `{ "series": [{ "month": "2025-10", "value": 18200 }, ...] }` with 12 items, oldest first.
@@ -321,12 +315,12 @@ With the real API the Overview hides them all (see Overview).
 
 The web shows "2 min ago" from `at`.
 
-**Reported listing in Risk exceptions**: the mock adds one item with `"level": "REPORTED"` and `"flags": []`
+**Reported listing in Risk exceptions**: an item with `"level": "REPORTED"` and `"flags": []`
 (a tenant reported the listing). The real endpoint never sends it, because it would need data from auth-service.
 
-**Export report**: the button stays disabled. Later it will download a file for the chosen `range`.
+**Export report**: the button is hidden for now. Later it will download a file for the chosen `range`.
 
-**nav-counts**: `GET /api/admin/nav-counts` (see below) is mock only for now.
+**nav-counts**: `GET /api/admin/nav-counts` (see below) has no endpoint yet.
 
 ## Current admin and sidebar counts
 
@@ -339,8 +333,8 @@ Every admin has an `admin_role_code` (database CHECK).
 - A suspended, expired or deleted account gets 401 `UNAUTHORIZED`, even with a valid token.
 - The web calls it when the app opens with a saved session (see Session in the web).
 
-`GET /api/admin/nav-counts` returns `{ "flaggedListings": 7, "openCases": 34 }`. Mock only (Later): it needs data from
-two services and there is no real endpoint yet.
+`GET /api/admin/nav-counts` returns `{ "flaggedListings": 7, "openCases": 34 }`. Later: it needs data from
+two services and there is no real endpoint yet. The sidebar shows no counts.
 
 ## Login and MFA (T21)
 

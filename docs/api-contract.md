@@ -1062,8 +1062,8 @@ Which action is allowed for which status:
 | APPROVE and auth-service is down or answers wrong | 503 `AUTH_SERVICE_UNAVAILABLE` (S1). Nothing changes, try again later. |
 
 On the 409 `STATUS_INVALID` the web reloads the row and says the listing was already reviewed.
-APPROVE is the only way a listing becomes ACTIVE (publish and reactivate), so the plan is checked only here. The status is
-checked first, then the plan. The other actions don't need auth-service. Two admins who approve two listings of one owner at
+APPROVE is the only way a listing becomes ACTIVE (publish and reactivate), so this is the final check of the plan. The owner
+gets the same check earlier, when a listing is sent for review (see Owner listings). The status is checked first, then the plan. The other actions don't need auth-service. Two admins who approve two listings of one owner at
 the same time can't pass the limit.
 Listings that are already ACTIVE stay ACTIVE when they are over the limit, only the next APPROVE is refused.
 
@@ -1210,6 +1210,11 @@ My Properties, Add and Edit. All in listing-service.
 | VALIDATION_FAILED | 400 | A field is missing or wrong, or the query or path value is wrong. |
 | LISTING_NOT_FOUND | 404 | The listing does not exist, or it is not yours. |
 | STATUS_INVALID | 409 | Edit of a PENDING_REVIEW, REJECTED or PAUSED listing, or resubmit of a listing that is not CHANGES_REQUESTED. |
+| PLAN_REQUIRED | 403 | POST or resubmit, and the owner has no running plan (S1). |
+| LISTING_LIMIT | 409 | POST or resubmit, and the owner already has as many ACTIVE listings as the plan allows (S1). Listings in review don't count. |
+| AUTH_SERVICE_UNAVAILABLE | 503 | POST or resubmit, and the plan can't be checked now (S1). Nothing is saved, try again later. |
+
+Editing a listing (PUT) and its photos doesn't check the plan. The app shows a clear message for the first two codes and a way to the plans.
 
 ### Own listing
 
@@ -1515,7 +1520,7 @@ Not for the web or the mobile app. The caller goes to the service directly, the 
 - Header `X-Internal-Secret`: a shared secret from the env variable `INTERNAL_API_SECRET`, at least 32 bytes, the same text in auth-service,
   listing-service and booking-service. listing-service and auth-service (S1) have the same default in their `dev` profile.
   booking-service has none, not even in `dev`. Without a secret a service does not start.
-- No secret or a wrong one gives 401 `UNAUTHORIZED`. The `X-User-*` headers and a user token are not read here.
+- No secret or a wrong one gives 403 `FORBIDDEN` (S1, it was 401). The `X-User-*` headers and a user token are not read here.
 
 ### GET /internal/listings/{id}
 

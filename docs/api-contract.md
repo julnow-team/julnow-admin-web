@@ -146,9 +146,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | done (S0) |
 | GET /api/admin/auth/outbox | S3 | P1 | none | done (S0) |
 | GET /api/subscriptions/plans | mobile (S1) | P1 | none (not the admin web) | done (S1) |
-| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | done (S1), S2 adds two fields |
-| POST /api/subscriptions/cancel | mobile (S2) | P1 | none (not the admin web) | not started |
-| POST /api/subscriptions/resume | mobile (S2) | P1 | none (not the admin web) | not started |
+| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | done (S1, S2) |
+| POST /api/subscriptions/cancel | mobile (S2) | P1 | none (not the admin web) | done (S2) |
+| POST /api/subscriptions/resume | mobile (S2) | P1 | none (not the admin web) | done (S2) |
 | POST /api/admin/auth/billing/run | Postman (S1) | P1 | none | done (S1) |
 | GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | done (S1) |
 | POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | done (S1) |
@@ -200,7 +200,7 @@ Subtitles on the page: Subscription health shows the month of `asOf`. Owner jour
 |---|---|
 | Monthly revenue card and chart (`monthlyRevenue`) | nothing makes ACTIVE subscriptions or invoices yet |
 | Renewals and revenue at risk (`renewalsNext7Days`, `revenueAtRisk`) | no payments yet |
-| Late owners alert and row | `lateOwners` is sent, but it is always 0 until the billing job of S2 |
+| Late owners alert and row | `lateOwners` has real numbers since S2. The Users page shows it, this page not yet |
 | Paid step of the owner journey (`convertedToPaid`) | no paid invoices |
 | Cases from users (`casesFromUsers`) | nothing writes reports yet |
 | Auto-published (`submissions.autoPublished`) | nothing is published by itself |

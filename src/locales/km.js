@@ -347,7 +347,8 @@ export default {
   'listings.error.reasonTooLong': 'មូលហេតុវែងពេក។ ក្នុង 500 តួអក្សរ។',
   'listings.error.notFound': 'រកមិនឃើញទ្រព្យជួលនេះទៀតទេ។',
   'listings.error.statusInvalid': 'ទ្រព្យជួលនេះត្រូវបានពិនិត្យរួច។ បានធ្វើបច្ចុប្បន្នភាព។',
-  'listings.error.planExpired': 'គម្រោងរបស់ម្ចាស់ផុតកំណត់។ បើកវិញមិនបាន។',
+  'listings.error.planRequired': 'ម្ចាស់មិនមានគម្រោងជាវទេ។ មិនទាន់បើកបានទេ។',
+  'listings.error.listingLimit': 'ទ្រព្យជួលសកម្មរបស់ម្ចាស់គ្រប់ចំនួនតាមគម្រោងហើយ។',
   'listings.error.ownerSuspended': 'ម្ចាស់ត្រូវបានផ្អាក។',
   'listings.error.authDown': 'ពិនិត្យម្ចាស់មិនបាន។ សូមព្យាយាមពេលក្រោយ។',
 

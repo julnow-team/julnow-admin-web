@@ -145,12 +145,12 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/subscriptions/invoices | mobile (S1) | P1 | none (not the admin web) | done (S0) |
 | GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | done (S0) |
 | GET /api/admin/auth/outbox | S3 | P1 | none | done (S0) |
-| GET /api/subscriptions/plans | mobile (S1) | P1 | none (not the admin web) | not started (S1) |
-| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | not started (S1) |
-| POST /api/admin/auth/billing/run | Postman (S1) | P1 | none | not started (S1) |
-| GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | not started (S1) |
-| POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | not started (S1) |
-| POST /internal/owners/{id}/listings/reinstate | auth-service (S1) | P1 | none | not started (S1) |
+| GET /api/subscriptions/plans | mobile (S1) | P1 | none (not the admin web) | done (S1) |
+| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | done (S1) |
+| POST /api/admin/auth/billing/run | Postman (S1) | P1 | none | done (S1) |
+| GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | done (S1) |
+| POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | done (S1) |
+| POST /internal/owners/{id}/listings/reinstate | auth-service (S1) | P1 | none | done (S1) |
 
 ### Mock removal
 

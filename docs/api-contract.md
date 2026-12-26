@@ -146,7 +146,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/subscriptions/invoices/{id} | mobile (S1) | P1 | none (not the admin web) | done (S0) |
 | GET /api/admin/auth/outbox | S3 | P1 | none | done (S0) |
 | GET /api/subscriptions/plans | mobile (S1) | P1 | none (not the admin web) | done (S1) |
-| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | done (S1) |
+| GET /api/subscriptions/me | mobile (S1) | P1 | none (not the admin web) | done (S1), S2 adds two fields |
+| POST /api/subscriptions/cancel | mobile (S2) | P1 | none (not the admin web) | not started |
+| POST /api/subscriptions/resume | mobile (S2) | P1 | none (not the admin web) | not started |
 | POST /api/admin/auth/billing/run | Postman (S1) | P1 | none | done (S1) |
 | GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | done (S1) |
 | POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | done (S1) |
@@ -198,7 +200,7 @@ Subtitles on the page: Subscription health shows the month of `asOf`. Owner jour
 |---|---|
 | Monthly revenue card and chart (`monthlyRevenue`) | nothing makes ACTIVE subscriptions or invoices yet |
 | Renewals and revenue at risk (`renewalsNext7Days`, `revenueAtRisk`) | no payments yet |
-| Late owners alert and row | `lateOwners` is sent, but it is always 0 until payments exist |
+| Late owners alert and row | `lateOwners` is sent, but it is always 0 until the billing job of S2 |
 | Paid step of the owner journey (`convertedToPaid`) | no paid invoices |
 | Cases from users (`casesFromUsers`) | nothing writes reports yet |
 | Auto-published (`submissions.autoPublished`) | nothing is published by itself |
@@ -1557,8 +1559,17 @@ auth-service, for listing-service. `id` is the user id of the owner.
 { "ownerId": 12, "planCode": "STARTER", "status": "ACTIVE", "endsAt": "2027-02-04T08:30:00Z", "listingLimit": 5 }
 ```
 
-- `listingLimit` is `plans.max_active_listings`: TRIAL 5, STARTER 5, PRO 10. It is only given while the subscription is TRIALING or
-  ACTIVE and `endsAt` is not over. In every other case it is 0.
+- `listingLimit` is `plans.max_active_listings`: TRIAL 5, STARTER 5, PRO 10. It is given while the plan runs, else it is 0 (S2):
+
+| `status` | The plan runs |
+|---|---|
+| TRIALING | until `endsAt` |
+| ACTIVE | until `endsAt`. Without a cancel 3 days longer, so a renewal that waits for the job does not stop the owner. |
+| PAST_DUE | until `grace_until`. A late owner keeps the limit of the plan in these 3 days. |
+| CANCELLED, EXPIRED | never |
+
+- The limit is 0 from the second `grace_until` is over, also when the billing job did not run yet.
+- For PAST_DUE `endsAt` is the end of the last period, so it is in the past.
 - A user without a subscription, or an unknown id, gives 200 with `planCode`, `status` and `endsAt` = `null` and `listingLimit` 0.
 
 ### POST /internal/owners/{id}/listings/pause and /reinstate (S1)
@@ -1567,10 +1578,12 @@ listing-service, for auth-service. No body. Both answer `{ "changed": 3 }`, the 
 
 | Endpoint | What it does |
 |---|---|
-| pause | Every ACTIVE listing of the owner becomes PAUSED with `pause_reason` = BILLING. Only when the subscription is EXPIRED, else `changed` is 0. |
+| pause | Every ACTIVE listing of the owner becomes PAUSED with `pause_reason` = BILLING. Only when `status` is EXPIRED, else `changed` is 0. |
 | reinstate | PAUSED listings with reason BILLING become ACTIVE again, the oldest first, until `listingLimit` is reached. The rest stays PAUSED. |
 
 - listing-service asks `GET /internal/owners/{id}/plan` first. So a call that comes late or twice never does something wrong.
+- **EXPIRED is the only status that pauses listings.** A late subscription is PAST_DUE and nothing is paused. When its 3 days are over the
+  billing job makes it EXPIRED and then calls pause. There is no new status, so listing-service does not change in S2.
 - A listing that an admin paused (reason ADMIN) never changes here.
 - A pause does not touch bookings. Bookings that exist stay valid, only new ones are refused (`LISTING_NOT_AVAILABLE`).
 - 503 `AUTH_SERVICE_UNAVAILABLE` when auth-service does not answer. Nothing changes.
@@ -1710,6 +1723,8 @@ All of it is in **auth-service** (8081), database `julnow_auth`.
 | GET /api/admin/auth/outbox | ADMIN with PAYMENTS_VIEW |
 | GET /api/subscriptions/plans (S1) | every logged in user |
 | GET /api/subscriptions/me (S1) | OWNER |
+| POST /api/subscriptions/cancel (S2) | OWNER |
+| POST /api/subscriptions/resume (S2) | OWNER |
 | POST /api/admin/auth/billing/run (S1) | ADMIN with PAYMENTS_MANAGE |
 
 The owner is always the user of the token. The role and the status are read from the database, not from the token.
@@ -1793,13 +1808,17 @@ returns 200 with the invoice:
 
 - `amount` is `plans.price_monthly` at that moment. The client never sends an amount.
 - An owner has at most one PENDING invoice. A second checkout uses the same one and gives it the new plan and amount.
-- A subscription that is TRIALING, PAST_DUE, CANCELLED or EXPIRED can check out STARTER or PRO.
+- A subscription that is TRIALING, CANCELLED or EXPIRED can check out STARTER or PRO.
+- A late one (PAST_DUE), or an ACTIVE one whose period is over but the job did not run yet, can check out the same plan or a higher one (S2).
+  A lower plan is refused, because the listings above its limit are still online. After EXPIRED every plan is possible.
+  Known limit: when the pause call did not arrive yet and the owner pays a lower plan at that moment, the extra listings stay online.
 - An ACTIVE one whose period is still running can only renew the same plan, in the last 3 days. Changing the plan in the middle of a paid period comes with S3.
 
 | `code` | Status | When |
 |---|---|---|
 | PLAN_INVALID | 400 | The plan is not STARTER or PRO. |
 | ALREADY_SUBSCRIBED | 409 | The subscription is ACTIVE and this is not a renewal in the last 3 days. |
+| PLAN_TOO_LOW | 409 | The plan is late and this one is lower (S2). |
 
 ### POST /api/subscriptions/invoices/{id}/pay
 
@@ -1836,10 +1855,13 @@ Charges a saved card for the full amount of the invoice.
 - The amount is the one saved on the invoice. The body has no amount.
 - Every charge that reaches the mock gateway is saved as a payment, also a failed one that answers 402.
 - After a 402 the invoice stays PENDING and the subscription does not change. The owner can try again or use another card.
+  A failed tap of the owner does not make a plan late and does not count as one of the 3 charges of the job.
 - When it is paid, the subscription gets the plan of the invoice, status ACTIVE, 30 days, `grace_until` = null and
   `cancel_at_period_end` = false.
 - The 30 days start at the old `current_period_end` when the trial or the paid period is still running, so no day is lost.
   Otherwise they start now. An owner who pays during the trial is ACTIVE at once, with `endsAt` = end of the trial + 30 days.
+- When a late plan (PAST_DUE) is paid before `grace_until`, by the owner or by a retry of the job, the 30 days start on the first late day
+  (`grace_until` - 3 days), because the listings stayed online (S2). After `grace_until` they start now.
 - `periodStart` and `periodEnd` follow the same rule. They are worked out at checkout and again when the invoice is paid.
 - The payment, the invoice, the subscription and the outbox row are saved together or not at all.
 - After that (S1) the backend asks listing-service to reinstate the listings paused for BILLING. When listing-service does not
@@ -1865,9 +1887,11 @@ An item is the invoice of checkout. `size` is 1 to 50.
 }
 ```
 
-- Invoice `status`: PENDING, PAID, FAILED, REFUNDED. In S0 only PENDING and PAID are used. FAILED comes with the billing job (S2).
+- Invoice `status`: PENDING, PAID, FAILED, REFUNDED. FAILED (S2) is an invoice that the billing job closed without
+  a payment. It can't be paid any more (`INVOICE_NOT_PAYABLE`). The app reads `GET /api/subscriptions/me` again, and calls checkout
+  only when the plan is not paid yet.
 - Payment `status`: SUCCEEDED, FAILED. `failureCode`: CARD_DECLINED, INSUFFICIENT_FUNDS, or `null`.
-- `invoices.attempt_count` counts the automatic retries of S2, not the taps of the owner.
+- `invoices.attempt_count` is for the charges of the billing job (see Late payment), not for the taps of the owner.
 
 ### Outbox (simulated email)
 
@@ -1885,8 +1909,8 @@ There is no mail server. An email is a row in `outbox` and one log line with the
 }
 ```
 
-- `type` in S0: PAYMENT_SUCCEEDED, PAYMENT_FAILED. S2 adds the late payment emails.
-- One email for each payment. The text is English and has at most the plan, the amount, the brand and the last 4.
+- `type`: PAYMENT_SUCCEEDED, PAYMENT_FAILED, and from S2 PAYMENT_CARD_MISSING and PLAN_EXPIRED (see Late payment).
+- One email for each payment. The text is English and has at most the plan, the amount, the brand, the last 4 and a date.
 - An OTP code, a password or a reset link never goes into the outbox, because admins can read it.
 
 ### Plans and the own plan (S1)
@@ -1909,40 +1933,106 @@ STARTER or PRO starts the trial too, then adds a test card and pays (checkout, p
 `GET /api/subscriptions/me`, for the plan card. The errors are the ones of all the OWNER endpoints:
 
 ```json
-{ "planCode": "TRIAL", "status": "TRIALING", "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-05T08:30:00Z", "listingLimit": 5 }
+{
+  "planCode": "TRIAL", "status": "TRIALING", "startedAt": "2026-12-22T08:30:00Z", "endsAt": "2027-01-05T08:30:00Z",
+  "listingLimit": 5, "graceUntil": null, "cancelAtPeriodEnd": false
+}
 ```
 
 - `listingLimit` has the same rule as in `GET /internal/owners/{id}/plan`, so it is 0 when the plan is over.
+- `graceUntil` (S2) is only set for PAST_DUE: the last moment to pay before the listings are paused.
+- `cancelAtPeriodEnd` (S2) is true when the owner cancelled and the period still runs.
 - The app works out the days left from `endsAt`. The listings used are `totalItems` of `GET /api/listings/mine?status=ACTIVE&size=1`.
 
-### Billing job (S1)
+### Billing job (S1, S2)
 
-auth-service runs it every hour. It looks for subscriptions that are TRIALING and whose `current_period_end` is over:
+auth-service runs it every hour. It looks at subscriptions that are TRIALING or ACTIVE and whose `current_period_end` is over,
+and at every PAST_DUE one (see Late payment):
 
-| Case | What happens |
+| Case | Trial is over (TRIALING) | Paid period is over (ACTIVE) |
+|---|---|---|
+| The owner cancelled | EXPIRED, no charge | EXPIRED, no charge |
+| The owner is suspended or deleted | EXPIRED, no charge | EXPIRED, no charge |
+| No default card | EXPIRED | PAST_DUE for 3 days |
+| The charge works | ACTIVE, STARTER, 30 days from now | ACTIVE, same plan, 30 days from now |
+| The charge fails | PAST_DUE for 3 days | PAST_DUE for 3 days |
+
+- The first row that fits counts.
+- EXPIRED always does the same: the open invoice becomes FAILED, `grace_until` = null, `cancel_at_period_end` = false, and the listings of the
+  owner are paused (BILLING).
+- The job charges the default card, the same way as pay, with `plans.price_monthly` of that moment. A paid plan is charged for the same plan,
+  a trial always for STARTER. PRO after a trial is only paid by the owner.
+- The job uses the open invoice when plan and amount are the same. If not, it closes that invoice (FAILED) and makes a new one.
+  So an owner who has the payment screen open never pays another amount than the one on the screen. The new invoice keeps the
+  `attempt_count` of the closed one while the plan is late.
+- A trial that failed under the rules of S1 (still TRIALING, `attempt_count` 1) is charged again and then follows the rules of S2.
+
+### Late payment (S2)
+
+The first failed charge of the job, or a renewal without a card, sets PAST_DUE and `grace_until` = now + 3 days. There is always an open
+invoice then, also without a card. `current_period_end` and `planCode` do not change, so after a trial `planCode` stays TRIAL until it is paid.
+
+| Late day | What the job does | Limit |
+|---|---|---|
+| 0 | charge 1 failed, PAST_DUE | of the plan |
+| 1 | charge 2 | of the plan |
+| 2 | charge 3, the last one | of the plan |
+| 3 (`grace_until` is over) | no charge. EXPIRED, listings paused (BILLING) | 0 |
+
+- The third failed charge only stops the charges. The owner can still pay until day 3, and the listings are paused only then.
+- `invoices.attempt_count` is the number of the last day that is done: 1, 2 or 3. The job charges on day `d` only when it is `d` or less,
+  then it sets it to `d + 1`. It checks this on the open invoice
+  before it closes or changes it. So there is never more than one charge for a day and never more than 3. A day when the job
+  did not run is not charged later.
+- A retry takes the default card of that moment. Without a card nothing is charged, but the day counts and the owner gets the email.
+- A suspended or deleted owner is never charged. The plan ends at `grace_until`.
+- A payment that works, by the job or by the owner, makes the plan ACTIVE. After EXPIRED the owner calls checkout and pay again,
+  then the listings come back up to the limit (reinstate).
+- Bookings do not change when the listings are paused.
+
+Emails (outbox). A suspended or deleted owner gets none of them:
+
+| `type` | When |
 |---|---|
-| The owner has a default card | A STARTER invoice is made (or the open one becomes STARTER) and charged once, the same way as pay. |
-| The charge works | ACTIVE, STARTER, 30 days from now. |
-| The charge fails | The failed payment and its email are saved. The subscription does not change and is not charged again by the job. The late rules come with S2. |
-| No card | EXPIRED, and the listings of the owner are paused (BILLING). No email yet. |
-| The owner is suspended | Never charged, the same as no card. |
+| PAYMENT_FAILED | Each failed charge. From the job it also says until which date the owner can pay. |
+| PAYMENT_CARD_MISSING | A day of a late plan without a default card, also with the date. |
+| PLAN_EXPIRED | The plan became EXPIRED, for any reason. It says that the listings are paused. |
 
-- The trial never turns into PRO by itself, also when the owner had an open PRO invoice. PRO is only paid by the owner.
-- `invoices.attempt_count` is 1 after the charge of the job. An invoice with 1 or more is skipped, so a second run changes nothing.
-- Each owner is one transaction. A problem with one owner does not stop the others.
-- The calls to listing-service come after the commit. Each run sends pause again for EXPIRED owners and reinstate for ACTIVE owners,
-  so a call that failed is repaired within an hour.
-- The renewal of a paid plan is S2.
+### How the job runs
+
+- Each owner is one transaction, with the locks in this order: user, subscription, invoice. Everything is read again under the locks, so two
+  runs at the same time charge once. A problem with one owner does not stop the others.
+- The calls to listing-service come after the commit. Each run sends reinstate for every ACTIVE owner first, then pause for
+  every EXPIRED owner, so a call that failed is repaired by a later run. listing-service ignores what is already done.
+- When listing-service does not answer (timeout or 503) 3 times in a row, the run stops calling it. The next run starts again.
+- All times come from the server clock.
 
 `POST /api/admin/auth/billing/run` runs the same job now, for the demo and tests. No body, permission PAYMENTS_MANAGE. The role, status and
-permission of the admin are read from the database. It does not move the time: only trials that are really over change.
+permission of the admin are read from the database. It does not move the time: only plans that are really over change.
 
 ```json
 { "charged": 1, "failed": 0, "expired": 2, "listingCallsFailed": 0 }
 ```
 
-### Not in S1
+- `charged`: charges that worked. `failed`: days that failed, a missing card too. `expired`: plans that became EXPIRED in this run.
+- `listingCallsFailed`: calls that were sent and failed.
 
-- S2: renewal, late payment (3 days), retries. `graceDays` (3) is sent in `users/stats`.
+### Cancel at the end of the period (S2)
+
+`POST /api/subscriptions/cancel` and `POST /api/subscriptions/resume`, no body. Both return 200 with the body of `GET /api/subscriptions/me`.
+
+- `cancel` sets `cancel_at_period_end`. The plan and the limit stay until `endsAt`, then the job makes it EXPIRED without a charge.
+  In the trial it means that the card is not charged when the trial ends.
+- `resume` takes it back, as long as `endsAt` is not over. A payment takes it back too.
+- Calling the same one twice changes nothing and gives 200.
+- A late owner who wants to stop deletes the cards: without a card nothing is charged and the plan ends at `graceUntil`.
+- The status CANCELLED is not used in the MVP.
+
+| `code` | Status | When |
+|---|---|---|
+| SUBSCRIPTION_NOT_RUNNING | 409 | The plan is not TRIALING or ACTIVE, or `endsAt` is over. A late owner can't cancel. |
+
+### Not in S2
+
 - S3: the admin pages for subscriptions, payments and invoices, and changing the plan.
 - P2: card and KHQR payment of a booking.

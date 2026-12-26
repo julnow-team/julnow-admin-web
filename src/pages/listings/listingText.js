@@ -23,8 +23,10 @@ export function listingErrorText(error, t) {
       return t('listings.error.notFound')
     case 'STATUS_INVALID':
       return t('listings.error.statusInvalid')
-    case 'OWNER_PLAN_EXPIRED':
-      return t('listings.error.planExpired')
+    case 'PLAN_REQUIRED':
+      return t('listings.error.planRequired')
+    case 'LISTING_LIMIT':
+      return t('listings.error.listingLimit')
     case 'OWNER_SUSPENDED':
       return t('listings.error.ownerSuspended')
     case 'AUTH_SERVICE_UNAVAILABLE':

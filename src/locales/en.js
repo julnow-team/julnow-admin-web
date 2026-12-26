@@ -347,7 +347,8 @@ export default {
   'listings.error.reasonTooLong': 'The reason is too long. Use 500 characters or less.',
   'listings.error.notFound': 'This listing no longer exists.',
   'listings.error.statusInvalid': 'This listing was already reviewed. The list is updated.',
-  'listings.error.planExpired': 'The owner plan has expired. It cannot be reactivated yet.',
+  'listings.error.planRequired': 'The owner has no active plan. The listing cannot be active yet.',
+  'listings.error.listingLimit': 'The owner already has the maximum number of active listings for the plan.',
   'listings.error.ownerSuspended': 'The owner is suspended.',
   'listings.error.authDown': 'Cannot check the owner now. Please try again later.',
 

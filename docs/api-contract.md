@@ -153,10 +153,11 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | done (S1) |
 | POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | done (S1) |
 | POST /internal/owners/{id}/listings/reinstate | auth-service (S1) | P1 | none | done (S1) |
-| GET /api/admin/auth/subscriptions, /stats, /{id} | S3 | P1 | none | not started |
-| GET /api/admin/auth/invoices, /stats, /{id} | S3 | P1 | none | not started |
-| POST /api/admin/auth/subscriptions/{id}/retry-payment, extend-grace, change-plan, cancel, reactivate | S3 | P1 | none | not started |
-| GET /api/admin/auth/plans, PATCH /api/admin/auth/plans/{code} | S3 | P1 | none | not started |
+| GET /api/admin/auth/subscriptions, /stats, /{id} | S3a | P1 | none | not started |
+| GET /api/admin/auth/invoices, /stats, /{id} | S3a | P1 | none | not started |
+| POST /api/admin/auth/subscriptions/{id}/retry-payment, extend-grace, change-plan, cancel, reactivate | S3b | P1 | none | not started |
+| GET /api/admin/auth/plans | S3a | P1 | none | not started |
+| PATCH /api/admin/auth/plans/{code} | S3b | P1 | none | not started |
 
 ### Mock removal
 
@@ -1946,6 +1947,7 @@ STARTER or PRO starts the trial too, then adds a test card and pays (checkout, p
 - `listingLimit` has the same rule as in `GET /internal/owners/{id}/plan`, so it is 0 when the plan is over.
 - `graceUntil` (S2) is only set for PAST_DUE: the last moment to pay before the listings are paused.
 - `cancelAtPeriodEnd` (S2) is true when the owner cancelled and the period still runs.
+- S3b adds `nextPlanCode`: the plan from the next renewal, set by an admin. `null` = no change. The app shows it later.
 - The app works out the days left from `endsAt`. The listings used are `totalItems` of `GET /api/listings/mine?status=ACTIVE&size=1`.
 
 ### Billing job (S1, S2)
@@ -2041,11 +2043,13 @@ permission of the admin are read from the database. It does not move the time: o
 - S3: the admin pages for subscriptions, payments and invoices, and changing the plan.
 - P2: card and KHQR payment of a booking.
 
-## Subscriptions and billing (S3, proposed, not built yet)
+## Subscriptions and billing (S3, not built yet)
 
-A proposal for review, nothing here is decided. The admin pages: Subscriptions, Subscription detail, Payment history,
-Invoice detail and Settings > Plans & pricing. All of it is in **auth-service**. The paths are under `/api/admin/auth/`,
-like the outbox and `billing/run`, so the Gateway does not change.
+The admin pages: Subscriptions, Subscription detail, Payment history, Invoice detail and Settings > Plans & pricing. All of it is
+in **auth-service**. The paths are under `/api/admin/auth/`, like the outbox and `billing/run`, so the Gateway does not change.
+
+Built in two parts. **S3a**: all GET endpoints and `cancelAtPeriodEnd` in the Users list, no migration. **S3b**: the actions, the plan
+edit and the new columns. Until S3b `nextPlanCode` is always `null` and `late.extendedDays` is always 0.
 
 | Endpoint | Permission |
 |---|---|
@@ -2068,6 +2072,7 @@ like the outbox and `billing/run`, so the Gateway does not change.
   A caller who is no longer an active admin gets 401 `UNAUTHORIZED`.
 - No answer has a full card number or a token. A card is only `brand` and `last4`.
 - Lists use the usual page shape, `size` 1 to 50 (default 10), `q` at most 100 characters. A wrong value gives 400 `VALIDATION_FAILED`.
+- `%` and `_` in `q` are normal characters. The order is fixed, there is no sort parameter.
 - Owners with status DELETED are left out, and their ids give 404.
 
 ### GET /api/admin/auth/subscriptions?page=0&size=10&q=&health=&status=&plan=&billing=
@@ -2140,8 +2145,8 @@ The fields of a list item (`owner` also has `phone`, `memberSince` and `trust`, 
 - `openInvoice` can be `null`. `late` is `null` when the status is not PAST_DUE. `daysCharged` is `invoices.attempt_count`.
 - `allowedActions` follows the table below, so the web does not repeat the rules.
 - There is no event table. `events` (the newest 50, newest first) is built from `payments` (PAYMENT_SUCCEEDED, PAYMENT_FAILED),
-  `invoices` (INVOICE_CREATED), `outbox` (PAYMENT_CARD_MISSING, PLAN_EXPIRED) and `audit_logs` (the admin actions, with
-  `adminName` and `reason`). An owner's own cancel or resume is not in it.
+  `invoices` (INVOICE_CREATED) and `audit_logs` (the admin actions, with `adminName` and `reason`). An owner's own cancel or
+  resume, a missing card and the end of a plan are not in it.
 - 404 `SUBSCRIPTION_NOT_FOUND`.
 
 ### GET /api/admin/auth/invoices?page=0&size=10&q=&status=&plan=&from=&to=
@@ -2184,7 +2189,7 @@ gets this text by email.
 | extend-grace | `days` (1 to 3) | Moves `grace_until` later by `days`. |
 | change-plan | `planCode` (STARTER or PRO) | The plan from the **next renewal**. Nothing is charged now and the running plan and limit do not change. |
 | cancel | none | Sets `cancel_at_period_end`, the same as the owner's cancel. The owner can resume it in the app. |
-| reactivate | `lastPaymentId` | Charges the default card. Only a charge that works makes the plan ACTIVE, with 30 days from now. |
+| reactivate | `lastPaymentId` | Makes a new invoice for the same plan (STARTER after a trial) and charges the default card. Only a charge that works makes the plan ACTIVE, with 30 days from now. |
 
 `lastPaymentId` is the one of the detail answer. It must be sent, and is `null` when there is no payment yet.
 
@@ -2193,11 +2198,15 @@ gets this text by email.
 | TRIALING, period running | no | no | TRIALING | TRIALING, ends at `endsAt` | no |
 | ACTIVE, period running | no | no | ACTIVE | ACTIVE, ends at `endsAt` | no |
 | PAST_DUE, before `grace_until` | ACTIVE, or PAST_DUE when the charge fails | PAST_DUE | no | no | no |
-| EXPIRED | no | no | no | no | ACTIVE, or EXPIRED when the charge fails |
+| EXPIRED after a late payment | no | no | no | no | ACTIVE, or EXPIRED when the charge fails |
+| EXPIRED, any other reason | no | no | no | no | no |
 
 - When the period or `grace_until` is over and the billing job did not run yet, no action is allowed.
 - change-plan is not allowed when `cancelAtPeriodEnd` is true.
 - There is no action that gives a plan without a payment.
+- An owner who cancelled is never charged by reactivate. `cancel_at_period_end` goes back to false on EXPIRED, so it can't be used
+  for this. The rule: the newest invoice that is not PENDING is FAILED with `attempt_count` 1 or more. Only the billing job sets
+  `attempt_count`, and never for a cancelled plan. Else 409 `STATUS_INVALID`.
 
 The checks run in this order:
 
@@ -2213,6 +2222,7 @@ The checks run in this order:
 | SUBSCRIPTION_NOT_RUNNING | 409 | cancel: the plan is not TRIALING or ACTIVE, or `endsAt` is over. |
 | GRACE_ALREADY_EXTENDED | 409 | extend-grace: this late period was extended before. |
 | STATUS_INVALID | 409 | Another action is not allowed now, or another admin or the owner was faster. The web reloads. |
+| RETRY_LIMIT | 409 | retry-payment: admins already did 2 for this subscription in the last 24 hours. |
 | PAYMENT_METHOD_NOT_FOUND | 404 | retry-payment, reactivate: the owner has no default card. Nothing is saved. |
 | CARD_DECLINED | 402 | The charge failed. The payment, the audit row and the emails stay saved. |
 | INSUFFICIENT_FUNDS | 402 | The same. |
@@ -2237,6 +2247,8 @@ So moving `grace_until` alone would also move the charge days and give free days
 #### Retry payment
 
 - One charge with the default card. It does not count as a job day, `attempt_count` stays.
+- At most 2 for a subscription in 24 hours, by all admins together. Counted from the RETRY_PAYMENT rows in `audit_logs` under the
+  locks, a declined one counts too.
 - When the price or plan changed, the open invoice is closed and a new one made, the same as the job does. The new one keeps
   `attempt_count`, else the job charges the same day again.
 - A declined charge answers 402, and the payment row, the emails and the audit row are still saved.
@@ -2244,11 +2256,10 @@ So moving `grace_until` alone would also move the charge days and give free days
 
 #### Change plan
 
-There is no place to keep a planned change today. The proposal is a new column `subscriptions.next_plan_code` (new Flyway
-file):
+The planned change is kept in a new column `subscriptions.next_plan_code` (new Flyway file):
 
 - The billing job and checkout use it for the next payment. Any payment clears it. Choosing the current plan clears it too.
-- The mobile app needs `nextPlanCode` in `GET /api/subscriptions/me`, else the owner can't see it or renew early.
+- `GET /api/subscriptions/me` gets `nextPlanCode`. The app shows it later.
 
 #### Double click and two admins
 
@@ -2264,8 +2275,8 @@ The change, the audit row and the outbox row are saved in one transaction. Only 
 runs after the commit.
 
 - `audit_logs`: `admin_id` = the admin, `target_type` = SUBSCRIPTION, `target_id` = the subscription id.
-- `detail` is JSON text: `reason`, and before and after of `status`, `planCode`, `nextPlanCode`, `endsAt`, `graceUntil`,
-  `cancelAtPeriodEnd`. Money actions add `invoiceId`, `paymentId`, `amount` and `failureCode`. No card data.
+- `detail` is JSON text (written with Jackson, never put together by hand): `reason`, and before and after of `status`,
+  `planCode`, `nextPlanCode`, `endsAt`, `graceUntil`, `cancelAtPeriodEnd`. Money actions add `invoiceId`, `paymentId`, `amount` and `failureCode`. No card data.
 - The email goes to the owner, is in English and has the reason. A money action also sends the usual payment email.
 - New outbox types need no migration.
 
@@ -2322,23 +2333,14 @@ What happens to current subscribers:
 Refunds and disputes, PDF, resend receipt, CSV, tax, fee, discount, ABA PayWay, trust score, proration, plan
 draft, publish, add, archive and delete. Also the "Trials turned paid" and "Cancelled this month" cards and the KPI trends.
 
-### Open questions
+### Decisions (27 Dec)
 
-1. The yearly PRO plan ($290): in or cut? A period is always 30 days, so it needs more than the `price_yearly` field.
-2. Suspend is left out of the actions. The Users page already suspends a user. Is that enough?
-3. S3 checks the admin's status and permission in the database. Should the older admin endpoints do it too?
-4. Change plan: the Figma dialog says it starts at the next renewal, screen 15 says upgrades are immediate. Options:
-   next renewal (above), at once with proration, or leave change-plan out of S3.
-5. Change to PRO raises the next charge without the owner. A lower plan leaves the listings above its limit online.
-   Is each one OK?
-6. reactivate and retry-payment charge the owner's card without the owner. Is that OK? An owner who cancelled also ends as
-   EXPIRED, so reactivate can charge someone who wanted to stop.
-7. Limit for retry-payment, for example one admin retry a day?
-8. An owner's own cancel and resume leave no record, so they are not in the events. Add one?
-9. Figma has no dialog for retry payment, give more time and reactivate, and no dialog has a reason field. Who adds them?
-10. The Usage column (active / max listings) needs listing-service. The list has no active count. Later, or drop it?
-11. Should the admin be able to undo a cancel (resume)?
-12. Edit plan: PAYMENTS_MANAGE as above, or SETTINGS_MANAGE because the page is under Settings? Should `trial_days` be editable?
-13. Late owner and a new price: charge the new price (as the job does today) or keep the old invoice?
-14. Figma promises owners a 30 days notice before a new price. Above, the next renewal already has it, maybe the next day. Is
-    the email enough, or must the new price wait 30 days (needs one more column)?
+- No yearly PRO plan. A period is always 30 days.
+- Suspend stays on the Users page only.
+- The database check of the admin is for the S3 endpoints now, the older admin endpoints get it later.
+- A plan change starts at the next renewal. A lower plan leaves the listings above its limit online.
+- The Usage column of Figma is dropped, the active count is in listing-service.
+- An admin can't undo a cancel, only the owner can (resume).
+- `trial_days` can't be edited.
+- A late owner pays the new price at the next charge, as in S2. The email is enough, a new price does not wait 30 days.
+- The five action dialogs use the existing dialog components, all with a reason field. They are added to Figma later.

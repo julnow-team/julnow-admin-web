@@ -1,19 +1,13 @@
 import Avatar from '../../components/Avatar'
+import BillingBadge from '../../components/BillingBadge'
 import Button from '../../components/Button'
 import Drawer from '../../components/Drawer'
+import InfoRow from '../../components/InfoRow'
+import TrustBadge from '../../components/TrustBadge'
 import { formatDate } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
-import { BillingBadge, PlanCell, StatusBadge, TrustBadge } from './UserCells'
-
-function Row({ label, children }) {
-  return (
-    <div className="flex items-start justify-between gap-4 py-3 text-sm">
-      <dt className="shrink-0 text-muted">{label}</dt>
-      <dd className="flex min-w-0 flex-col items-end text-right break-words text-ink">{children}</dd>
-    </div>
-  )
-}
+import { PlanCell, StatusBadge } from './UserCells'
 
 // Details of one user. It shows what the list already has, there is no detail endpoint yet.
 // user is null while the drawer is closed.
@@ -54,20 +48,20 @@ export default function UserDrawer({ user, onClose, onStatus }) {
           </div>
 
           <dl className="divide-y divide-line border-y border-line">
-            <Row label={t('users.detail.phone')}>{user.phone ?? <span className="text-muted">—</span>}</Row>
-            <Row label={t('users.col.trust')}>
+            <InfoRow label={t('users.detail.phone')}>{user.phone ?? <span className="text-muted">—</span>}</InfoRow>
+            <InfoRow label={t('users.col.trust')}>
               <TrustBadge trust={user.trust} />
-            </Row>
-            <Row label={t('users.col.plan')}>
+            </InfoRow>
+            <InfoRow label={t('users.col.plan')}>
               <PlanCell plan={user.plan} />
-            </Row>
-            <Row label={t('users.col.billing')}>
+            </InfoRow>
+            <InfoRow label={t('users.col.billing')}>
               <BillingBadge billing={user.billing} hasPlan={user.plan !== null} />
-            </Row>
-            <Row label={t('users.col.joined')}>{formatDate(user.createdAt)}</Row>
-            <Row label={t('users.detail.lastLogin')}>
+            </InfoRow>
+            <InfoRow label={t('users.col.joined')}>{formatDate(user.createdAt)}</InfoRow>
+            <InfoRow label={t('users.detail.lastLogin')}>
               {user.lastLoginAt ? formatDate(user.lastLoginAt) : t('users.detail.never')}
-            </Row>
+            </InfoRow>
           </dl>
         </>
       )}

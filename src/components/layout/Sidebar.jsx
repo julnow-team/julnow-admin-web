@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { ChartNoAxesColumn, CreditCard, House, LayoutGrid, LogOut, Settings, Shield, Users } from 'lucide-react'
+import { ChartNoAxesColumn, CreditCard, House, LayoutGrid, LogOut, Settings, Shield, Tags, Users } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
 import Avatar from '../Avatar'
@@ -15,7 +15,10 @@ const MAIN_ITEMS = [
   { to: '/analytics', labelKey: 'nav.analytics', icon: ChartNoAxesColumn, permission: 'OVERVIEW_VIEW' },
 ]
 
-const SYSTEM_ITEMS = [{ to: '/settings', labelKey: 'nav.settings', icon: Settings, permission: 'SETTINGS_MANAGE' }]
+const SYSTEM_ITEMS = [
+  { to: '/settings/plans', labelKey: 'nav.plans', icon: Tags, permission: 'PAYMENTS_VIEW' },
+  { to: '/settings', labelKey: 'nav.settings', icon: Settings, end: true, permission: 'SETTINGS_MANAGE' },
+]
 
 function NavItem({ item }) {
   const { t } = useI18n()

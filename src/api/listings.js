@@ -1,12 +1,8 @@
-import { apiClient } from './client'
+import { apiClient, toQuery } from './client'
 
 // filters: { page, size, q, status, category, flagged, sort }. Empty ones are not sent.
 export async function getListings(filters) {
-  const query = new URLSearchParams()
-  Object.entries(filters).forEach(([key, value]) => {
-    if (value !== '' && value !== undefined && value !== null) query.set(key, value)
-  })
-  return apiClient.get(`/api/admin/listings?${query}`)
+  return apiClient.get(`/api/admin/listings?${toQuery(filters)}`)
 }
 
 export async function getListingStats() {

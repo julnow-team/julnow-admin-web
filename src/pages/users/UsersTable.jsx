@@ -1,14 +1,17 @@
+import BillingBadge from '../../components/BillingBadge'
 import Card from '../../components/Card'
+import FilterSelect from '../../components/FilterSelect'
 import Pagination from '../../components/Pagination'
 import RowActions from '../../components/RowActions'
 import SearchField from '../../components/SearchField'
 import SegmentedControl from '../../components/SegmentedControl'
-import Select from '../../components/Select'
 import Table from '../../components/Table'
+import TrustBadge from '../../components/TrustBadge'
+import UserCell from '../../components/UserCell'
 import { formatDate, formatNumber } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
-import { BillingBadge, PlanCell, StatusBadge, TrustBadge, UserCell } from './UserCells'
+import { PlanCell, StatusBadge } from './UserCells'
 import { BILLINGS, PLANS, ROLES, STATUSES, TRUSTS } from './useUserFilters'
 
 export const PAGE_SIZE = 10
@@ -31,22 +34,6 @@ export default function UsersTable({ users, stats, filters, search, onSearch, on
     { value: '', label: withCount('all', t('users.tab.all')) },
     ...ROLES.map((role) => ({ value: role, label: withCount(role, t(`users.tab.${role}`)) })),
   ]
-
-  // A filter Select: the first option is "All", the others are the values with their text
-  function filterSelect(key, values, textKey) {
-    return (
-      <Select
-        value={filters[key]}
-        onChange={(value) => onFilter(key, value)}
-        label={t(`users.filter.${key}`)}
-        prefix={t(`users.filter.${key}`)}
-        options={[
-          { value: '', label: t('users.filter.all') },
-          ...values.map((value) => ({ value, label: t(`${textKey}.${value}`) })),
-        ]}
-      />
-    )
-  }
 
   // Admins are not suspended from this screen, they only have View details.
   // Without USERS_MANAGE there is only View details too.
@@ -103,10 +90,34 @@ export default function UsersTable({ users, stats, filters, search, onSearch, on
             placeholder={t('users.search')}
             label={t('users.searchLabel')}
           />
-          {filterSelect('status', STATUSES, 'users.status')}
-          {filterSelect('plan', PLANS, 'users.planName')}
-          {filterSelect('billing', BILLINGS, 'users.billing')}
-          {filterSelect('trust', TRUSTS, 'users.trust')}
+          <FilterSelect
+            name="status"
+            value={filters.status}
+            values={STATUSES}
+            textKey="users.status"
+            onChange={(value) => onFilter('status', value)}
+          />
+          <FilterSelect
+            name="plan"
+            value={filters.plan}
+            values={PLANS}
+            textKey="users.planName"
+            onChange={(value) => onFilter('plan', value)}
+          />
+          <FilterSelect
+            name="billing"
+            value={filters.billing}
+            values={BILLINGS}
+            textKey="users.billing"
+            onChange={(value) => onFilter('billing', value)}
+          />
+          <FilterSelect
+            name="trust"
+            value={filters.trust}
+            values={TRUSTS}
+            textKey="users.trust"
+            onChange={(value) => onFilter('trust', value)}
+          />
         </div>
       </div>
 

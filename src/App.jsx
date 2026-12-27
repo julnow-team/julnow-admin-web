@@ -8,6 +8,11 @@ import MfaPage from './pages/login/MfaPage'
 import ListingsPage from './pages/listings/ListingsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import OverviewPage from './pages/overview/OverviewPage'
+import InvoicePage from './pages/payments/InvoicePage'
+import PaymentsPage from './pages/payments/PaymentsPage'
+import PlansPage from './pages/plans/PlansPage'
+import SubscriptionPage from './pages/subscriptions/SubscriptionPage'
+import SubscriptionsPage from './pages/subscriptions/SubscriptionsPage'
 import UsersPage from './pages/users/UsersPage'
 
 // The demo page is only for developers. In a production build this line is removed.
@@ -29,11 +34,19 @@ export default function App() {
           />
           <Route
             path="subscriptions"
-            element={
-              <RequirePermission permission="PAYMENTS_VIEW">
-                <PlaceholderPage titleKey="nav.subscriptions" />
-              </RequirePermission>
-            }
+            element={<RequirePermission permission="PAYMENTS_VIEW"><SubscriptionsPage /></RequirePermission>}
+          />
+          <Route
+            path="subscriptions/:id"
+            element={<RequirePermission permission="PAYMENTS_VIEW"><SubscriptionPage /></RequirePermission>}
+          />
+          <Route
+            path="subscriptions/payments"
+            element={<RequirePermission permission="PAYMENTS_VIEW"><PaymentsPage /></RequirePermission>}
+          />
+          <Route
+            path="subscriptions/payments/:id"
+            element={<RequirePermission permission="PAYMENTS_VIEW"><InvoicePage /></RequirePermission>}
           />
           <Route
             path="reports"
@@ -58,6 +71,10 @@ export default function App() {
                 <PlaceholderPage titleKey="nav.settings" />
               </RequirePermission>
             }
+          />
+          <Route
+            path="settings/plans"
+            element={<RequirePermission permission="PAYMENTS_VIEW"><PlansPage /></RequirePermission>}
           />
           {ComponentsDemo && (
             <Route

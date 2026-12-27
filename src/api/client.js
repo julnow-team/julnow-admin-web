@@ -26,6 +26,15 @@ export function setForbiddenHandler(handler) {
   forbiddenHandler = handler
 }
 
+// The query of a list call. Empty filters are not sent.
+export function toQuery(filters) {
+  const query = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== '' && value !== undefined && value !== null) query.set(key, value)
+  })
+  return query
+}
+
 // An error from the API, or from the network. The page chooses the message from `code`
 // (like MFA_INVALID), and `detail` is only a fallback text from the server.
 export class ApiError extends Error {

@@ -4,14 +4,15 @@ import { useDebounce } from './useDebounce'
 
 // The filters of a list page live in the URL (?role=OWNER&billing=PAST_DUE&page=2),
 // so a reload or the Back button keeps them. In the URL the page starts at 1, in `filters` it starts at 0 like the API.
-// allowed: { filterName: [values it accepts] }. Anything else in the URL is ignored.
+// allowed: { filterName: [values it accepts] or a function that checks the value }. Anything else is ignored.
 export function useUrlFilters(allowed) {
   const [params, setParams] = useSearchParams()
 
   const filters = { q: params.get('q') ?? '', page: Math.max(0, (parseInt(params.get('page'), 10) || 1) - 1) }
   Object.entries(allowed).forEach(([key, values]) => {
     const value = params.get(key)
-    filters[key] = values.includes(value) ? value : ''
+    const ok = typeof values === 'function' ? values(value) : values.includes(value)
+    filters[key] = ok ? value : ''
   })
 
   // Empty values leave the URL, so a clean page has a clean address
@@ -52,8 +53,8 @@ export function useUrlFilters(allowed) {
     search,
     setSearch,
     // A new filter always goes back to the first page
-    setFilter: (key, value) => update({ [key]: value, page: '' }),
-    setPage: (page) => update({ page: page > 0 ? String(page + 1) : '' }),
+    setFilter: (key, value, replace) => update({ [key]: value, page: '' }, replace),
+    setPage: (page, replace) => update({ page: page > 0 ? String(page + 1) : '' }, replace),
     reset: () => setParams({}),
   }
 }

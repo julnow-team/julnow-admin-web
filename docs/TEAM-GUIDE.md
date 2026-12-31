@@ -22,7 +22,7 @@ page  ->  useApi(getUsers, filters)  ->  src/api/users.js  ->  client.js  ->  Ga
 5. **Page.** Create `src/pages/users/UsersPage.jsx`. Use `useApi(getUsers, { page, q, status })`.
    While there is no data show `<PageStatus error={error} onRetry={reload} />`.
    Build the layout from the Figma node in `CLAUDE.md`.
-6. **Route.** Replace the `PlaceholderPage` in `src/App.jsx`, inside its `RequirePermission`. Hide buttons the admin
+6. **Route.** Replace the `ComingSoonPage` in `src/App.jsx`, inside its `RequirePermission`. Hide buttons the admin
    can't use with `can('USERS_MANAGE')` from `useAuth()`.
 7. **Contract status.** If the status table of `docs/api-contract.md` is not true any more, update it.
 8. **Check.** `npm run lint` and `npm run build` must pass. Test the page with the real Gateway, in light and dark mode,

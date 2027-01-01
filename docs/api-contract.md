@@ -1421,6 +1421,9 @@ Newest first (`createdAt`). There is no other sorting for now. A wrong `page`, `
 | `availability` | AVAILABLE or OCCUPIED. |
 | `coverUrl` | The photo with `sortOrder` 0, or `null` when there is none. |
 | `area` | Can be `null`. |
+| `isFeatured` | **Not sent yet**, the backend part is a later task. `true` or `false` from `listings.is_featured`. The app reads a missing field as `false`. |
+
+Home in the app shows "Featured properties" when at least one of the newest 50 listings has `isFeatured: true`, and "Newest properties" until then.
 
 ### GET /api/listings/{id}
 

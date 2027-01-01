@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { ChartNoAxesColumn, CreditCard, House, LayoutGrid, LogOut, Settings, Shield, Tags, Users } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { useI18n } from '../../lib/i18n'
@@ -17,12 +17,14 @@ const MAIN_ITEMS = [
 
 const SYSTEM_ITEMS = [
   { to: '/settings/plans', labelKey: 'nav.plans', icon: Tags, permission: 'PAYMENTS_VIEW' },
-  { to: '/settings', labelKey: 'nav.settings', icon: Settings, end: true, permission: 'SETTINGS_MANAGE' },
+  { to: '/settings', labelKey: 'nav.settings', icon: Settings, end: true, also: '/settings/audit', permission: 'SETTINGS_MANAGE' },
 ]
 
 function NavItem({ item }) {
   const { t } = useI18n()
   const Icon = item.icon
+  // A sub page without its own menu item keeps this one active
+  const { pathname } = useLocation()
 
   return (
     <NavLink
@@ -30,7 +32,7 @@ function NavItem({ item }) {
       end={item.end}
       className={({ isActive }) =>
         `flex h-[38px] items-center gap-3 rounded-md px-3 text-sm ${
-          isActive ? 'bg-primary-subtle text-primary' : 'text-ink-soft hover:bg-hover'
+          isActive || pathname === item.also ? 'bg-primary-subtle text-primary' : 'text-ink-soft hover:bg-hover'
         }`
       }
     >

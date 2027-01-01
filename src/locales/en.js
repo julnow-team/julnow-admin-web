@@ -54,8 +54,11 @@ export default {
   'pagination.last': 'Last page',
   'pagination.page': 'Page {page}',
 
-  'placeholder.body': 'This page is built in {task}.',
-  'placeholder.later': 'a later task',
+  'placeholder.body': 'This page is built in a later task.',
+  'comingSoon.title': 'Coming soon',
+  'comingSoon.body': 'This feature is still in development. It will be available in the next version.',
+  'audit.title': 'Activity & audit log',
+  'audit.crumb': 'Audit log',
   'noPermission.title': 'No permission',
   'noPermission.body': 'You do not have permission to open this page.',
 
@@ -491,6 +494,8 @@ export default {
   'invoice.col.result': 'Result',
   'invoice.owner': 'Owner & subscription',
   'invoice.subscription': 'Subscription',
+  'invoice.moreActions': 'More actions',
+  'invoice.openAuditLog': 'Open audit log',
 
   'plans.subtitle': 'Owners pay monthly to publish listings.',
   'plans.empty': 'No plans yet.',

@@ -34,7 +34,7 @@ export function I18nProvider({ children }) {
     }
   }, [lang])
 
-  // t('nav.users') or t('placeholder.body', { task: 'T37' })
+  // t('nav.users') or t('billing.invoiceNumber', { id: 5 })
   const t = (key, params = {}) => {
     const text = DICTIONARIES[lang][key] ?? en[key] ?? key
     return text.replace(/\{(\w+)\}/g, (_, name) => params[name] ?? '')

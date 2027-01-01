@@ -92,6 +92,15 @@ export default function InvoicePage() {
         </Card>
 
         <AttemptsTable payments={invoice.payments} />
+
+        {can('SETTINGS_MANAGE') && (
+          <Card className="flex flex-col gap-3 p-5">
+            <CardHeader title={t('invoice.moreActions')} />
+            <Link to="/settings/audit" className="self-center text-sm text-primary">
+              {t('invoice.openAuditLog')}
+            </Link>
+          </Card>
+        )}
       </div>
     </>
   )

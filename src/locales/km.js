@@ -54,8 +54,11 @@ export default {
   'pagination.last': 'ទំព័រចុងក្រោយ',
   'pagination.page': 'ទំព័រ {page}',
 
-  'placeholder.body': 'ទំព័រនេះនឹងបង្កើតក្នុង {task}។',
-  'placeholder.later': 'កិច្ចការពេលក្រោយ',
+  'placeholder.body': 'ទំព័រនេះនឹងបង្កើតក្នុងកិច្ចការពេលក្រោយ។',
+  'comingSoon.title': 'ឆាប់ៗនេះ',
+  'comingSoon.body': 'មុខងារនេះកំពុងអភិវឌ្ឍ ហើយនឹងមានក្នុងកំណែបន្ទាប់។',
+  'audit.title': 'សកម្មភាព និង Audit log',
+  'audit.crumb': 'Audit log',
   'noPermission.title': 'គ្មានសិទ្ធិ',
   'noPermission.body': 'អ្នកមិនមានសិទ្ធិបើកទំព័រនេះទេ។',
 
@@ -491,6 +494,8 @@ export default {
   'invoice.col.result': 'លទ្ធផល',
   'invoice.owner': 'ម្ចាស់ និងគម្រោង',
   'invoice.subscription': 'គម្រោងជាវ',
+  'invoice.moreActions': 'សកម្មភាពផ្សេង',
+  'invoice.openAuditLog': 'បើក Audit log',
 
   'plans.subtitle': 'ម្ចាស់បង់ប្រចាំខែ ដើម្បីបង្ហោះ។',
   'plans.empty': 'មិនទាន់មានគម្រោង។',

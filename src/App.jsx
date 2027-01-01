@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import AdminLayout from './components/layout/AdminLayout'
 import RequireAuth from './components/RequireAuth'
 import RequirePermission from './components/RequirePermission'
+import ComingSoonPage from './pages/ComingSoonPage'
 import LoginPage from './pages/login/LoginPage'
 import MfaPage from './pages/login/MfaPage'
 import ListingsPage from './pages/listings/ListingsPage'
@@ -52,7 +53,7 @@ export default function App() {
             path="reports"
             element={
               <RequirePermission permission="REPORTS_MANAGE">
-                <PlaceholderPage titleKey="nav.reports" task="T61" />
+                <ComingSoonPage titleKey="nav.reports" />
               </RequirePermission>
             }
           />
@@ -75,6 +76,17 @@ export default function App() {
           <Route
             path="settings/plans"
             element={<RequirePermission permission="PAYMENTS_VIEW"><PlansPage /></RequirePermission>}
+          />
+          <Route
+            path="settings/audit"
+            element={
+              <RequirePermission permission="SETTINGS_MANAGE">
+                <ComingSoonPage
+                  titleKey="audit.title"
+                  breadcrumb={[{ labelKey: 'nav.settings', to: '/settings' }, { labelKey: 'audit.crumb' }]}
+                />
+              </RequirePermission>
+            }
           />
           {ComponentsDemo && (
             <Route

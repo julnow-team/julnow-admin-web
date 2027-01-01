@@ -153,10 +153,10 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /internal/owners/{id}/plan | listing-service (S1) | P1 | none | done (S1) |
 | POST /internal/owners/{id}/listings/pause | auth-service (S1) | P1 | none | done (S1) |
 | POST /internal/owners/{id}/listings/reinstate | auth-service (S1) | P1 | none | done (S1) |
-| GET /api/admin/auth/subscriptions, /stats, /{id} | S3a | P1 | none | not started |
-| GET /api/admin/auth/invoices, /stats, /{id} | S3a | P1 | none | not started |
+| GET /api/admin/auth/subscriptions, /stats, /{id} | S3a | P1 | none | done (S3a) |
+| GET /api/admin/auth/invoices, /stats, /{id} | S3a | P1 | none | done (S3a) |
 | POST /api/admin/auth/subscriptions/{id}/retry-payment, extend-grace, change-plan, cancel, reactivate | S3b | P1 | none | not started |
-| GET /api/admin/auth/plans | S3a | P1 | none | not started |
+| GET /api/admin/auth/plans | S3a | P1 | none | done (S3a) |
 | PATCH /api/admin/auth/plans/{code} | S3b | P1 | none | not started |
 
 ### Mock removal
@@ -2043,7 +2043,7 @@ permission of the admin are read from the database. It does not move the time: o
 - S3: the admin pages for subscriptions, payments and invoices, and changing the plan.
 - P2: card and KHQR payment of a booking.
 
-## Subscriptions and billing (S3, not built yet)
+## Subscriptions and billing (S3a done, S3b not built yet)
 
 The admin pages: Subscriptions, Subscription detail, Payment history, Invoice detail and Settings > Plans & pricing. All of it is
 in **auth-service**. The paths are under `/api/admin/auth/`, like the outbox and `billing/run`, so the Gateway does not change.

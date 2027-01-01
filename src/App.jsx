@@ -7,7 +7,6 @@ import ComingSoonPage from './pages/ComingSoonPage'
 import LoginPage from './pages/login/LoginPage'
 import MfaPage from './pages/login/MfaPage'
 import ListingsPage from './pages/listings/ListingsPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import OverviewPage from './pages/overview/OverviewPage'
 import InvoicePage from './pages/payments/InvoicePage'
 import PaymentsPage from './pages/payments/PaymentsPage'
@@ -61,7 +60,7 @@ export default function App() {
             path="analytics"
             element={
               <RequirePermission permission="OVERVIEW_VIEW">
-                <PlaceholderPage titleKey="nav.analytics" />
+                <ComingSoonPage titleKey="nav.analytics" />
               </RequirePermission>
             }
           />
@@ -69,7 +68,7 @@ export default function App() {
             path="settings"
             element={
               <RequirePermission permission="SETTINGS_MANAGE">
-                <PlaceholderPage titleKey="nav.settings" />
+                <ComingSoonPage titleKey="nav.settings" />
               </RequirePermission>
             }
           />

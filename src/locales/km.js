@@ -54,7 +54,6 @@ export default {
   'pagination.last': 'ទំព័រចុងក្រោយ',
   'pagination.page': 'ទំព័រ {page}',
 
-  'placeholder.body': 'ទំព័រនេះនឹងបង្កើតក្នុងកិច្ចការពេលក្រោយ។',
   'comingSoon.title': 'ឆាប់ៗនេះ',
   'comingSoon.body': 'មុខងារនេះកំពុងអភិវឌ្ឍ ហើយនឹងមានក្នុងកំណែបន្ទាប់។',
   'audit.title': 'សកម្មភាព និង Audit log',

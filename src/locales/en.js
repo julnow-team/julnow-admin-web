@@ -54,7 +54,6 @@ export default {
   'pagination.last': 'Last page',
   'pagination.page': 'Page {page}',
 
-  'placeholder.body': 'This page is built in a later task.',
   'comingSoon.title': 'Coming soon',
   'comingSoon.body': 'This feature is still in development. It will be available in the next version.',
   'audit.title': 'Activity & audit log',

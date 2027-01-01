@@ -3,6 +3,8 @@
 Admin dashboard for JulNow. React 19 + Vite + Tailwind v4, JavaScript (not TypeScript).
 It has no database and no Java: it calls the Gateway at `VITE_API_URL` (see `.env.example`).
 
+Read julnow-infra/docs/STATE.md first, and update it at the end of every session.
+
 ## Run
 
 ```

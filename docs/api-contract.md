@@ -27,9 +27,9 @@ Example numbers come from the Figma Overview screen.
 | UNSUPPORTED_MEDIA_TYPE | 415 | The body is not JSON, or not multipart for the photo upload. |
 | INTERNAL_ERROR | 500 | Something failed on the server. `detail` has no technical data. |
 
-- A photo link of a listing (`url` in `photos`, `coverUrl`) is one of two kinds. It starts with `/` for an uploaded photo
-  (`/api/listings/photos/<uuid>.jpg`): the client puts its own Gateway URL in front. It starts with `http` for a demo photo:
-  use it as it is.
+- A photo link (`url` in `photos`, `coverUrl`, `avatarUrl`) is one of two kinds. It starts with `/` for an uploaded photo
+  (`/api/listings/photos/<uuid>.jpg`, `/api/auth/photos/<uuid>.jpg`): the client puts its own Gateway URL in front.
+  It starts with `http` for a demo photo: use it as it is.
 - Stats endpoints take `range` = `7d`, `30d` or `90d` (default `30d`). The backend may support only `30d` at first.
   The response says which range was used, in `range`.
 - The backend never sends sentences for the screen. It sends codes and numbers, the web writes the text with `t()` (English and Khmer).
@@ -57,7 +57,7 @@ The Gateway only routes and checks the JWT. It does not collect data from the se
 
 | Paths | Token |
 |---|---|
-| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/api/auth/otp/verify`, `/api/auth/otp/resend`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `GET /api/listings/photos/{file}`, `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
+| Public: `/api/admin/auth/login`, `/api/admin/auth/mfa`, `/api/admin/auth/mfa/resend`, `/api/auth/login`, `/api/auth/register`, `/api/auth/otp/verify`, `/api/auth/otp/resend`, `GET /api/categories`, `GET /api/listings`, `GET /api/listings/{id}` (numeric id only), `GET /api/listings/photos/{file}`, `GET /api/auth/photos/{file}` (UI2), `/actuator/health` | Not needed. A token sent here is ignored, so an old token can't block login. |
 | Every other `/api/admin/**` | Needed. No token or a bad token: 401 `UNAUTHORIZED`. A valid token that is not ADMIN: 403 `FORBIDDEN`. |
 | All other paths (mobile: `/api/auth/**`, the other `/api/listings/**` paths and methods, `/api/bookings/**`, ...) | Optional. No token: the request goes on and the service decides. A bad or expired token: 401 `UNAUTHORIZED`. |
 
@@ -133,6 +133,9 @@ Priority: P1 = needed for the demo, P2 = after P1, Later = no endpoint yet, the 
 | GET /api/auth/me | mobile (W12) | P2 | none (not the admin web) | done (W11) |
 | PUT /api/auth/me | mobile (W12) | P2 | none (not the admin web) | done (W11) |
 | DELETE /api/auth/me | mobile (W12) | P2 | none (not the admin web) | done (W11) |
+| PUT, DELETE /api/auth/me/avatar | mobile (UI2) | P2 | none (not the admin web) | not started |
+| PUT, DELETE /api/auth/me/cover | mobile (UI2) | P2 | none (not the admin web) | not started |
+| GET /api/auth/photos/{uuid}.jpg | mobile and admin web | P2 | none | not started |
 | POST /api/bookings | mobile | P1 | none (not the admin web) | done (T27) |
 | GET /api/bookings/me | mobile | P1 | none (not the admin web) | done (W3) |
 | GET /api/bookings/{id} | mobile | P1 | none (not the admin web) | done (W3) |
@@ -632,7 +635,7 @@ The checks run in this order:
 
 ### Profile (W11)
 
-The user's own account, for tenants and owners. All three need a token. The user comes from the token, never from the
+The user's own account, for tenants and owners. All of them need a token. The user comes from the token, never from the
 body. The role and the status are read from the database, not from the token.
 
 | Endpoint | Request | Response |
@@ -640,18 +643,21 @@ body. The role and the status are read from the database, not from the token.
 | GET /api/auth/me | no body | 200 profile |
 | PUT /api/auth/me | `{ fullName, phone, location, bio }` | 200 profile |
 | DELETE /api/auth/me | `{ password }` | 204, no body |
+| PUT /api/auth/me/avatar, PUT /api/auth/me/cover (UI2) | `multipart/form-data`, one file in the part `file` | 200 profile |
+| DELETE /api/auth/me/avatar, DELETE /api/auth/me/cover (UI2) | no body | 200 profile |
 
 The profile:
 
 ```json
 { "id": 12, "fullName": "Sok Dara", "email": "dara@example.com", "phone": "+85512345678", "role": "TENANT",
-  "emailVerified": true, "avatarUrl": null, "location": "Phnom Penh", "bio": null,
+  "emailVerified": true, "avatarUrl": "/api/auth/photos/3f0c9a52-7d1e-4b8a-9c36-5e2f81d7a604.jpg", "coverUrl": null,
+  "location": "Phnom Penh", "bio": null,
   "createdAt": "2026-12-01T08:30:00Z" }
 ```
 
-`phone`, `avatarUrl`, `location` and `bio` can be `null`.
+`phone`, `avatarUrl`, `coverUrl`, `location` and `bio` can be `null`. `coverUrl` comes with UI2.
 
-Errors of all three. For PUT and DELETE the body is checked first (`VALIDATION_FAILED`), then these in this order:
+Errors of all of them. For PUT and DELETE /api/auth/me the body is checked first (`VALIDATION_FAILED`), then these in this order:
 
 | `code` | Status | When |
 |---|---|---|
@@ -681,13 +687,43 @@ everything back.
 - A new phone is not verified (`phone_verified` becomes false). Login works with the new phone at once.
 - A phone of an account that was never verified is free when the last code of that account has expired, the same as in
   register.
-- `email`, `role`, `avatarUrl` and other fields in the body are ignored. The email is read only, and there is no photo
-  upload yet.
+- `email`, `role`, `avatarUrl`, `coverUrl` and other fields in the body are ignored. The email is read only, and the photos
+  have their own endpoints.
 
 | `code` | Status | When |
 |---|---|---|
 | VALIDATION_FAILED | 400 | A field is missing or wrong. |
 | PHONE_TAKEN | 409 | Another account has this phone, the same rule as in register. |
+
+#### Profile photo and cover (UI2)
+
+`PUT` sets or replaces the photo, `DELETE` removes it. The answer is the whole profile with the new link.
+
+- The same file rules as for listing photos: JPEG or PNG, at most 10 MB and 25 million pixels, checked by the content.
+- The photo is saved again as a JPEG, turned upright and without GPS or other camera data. The long side is at most
+  512 px for the profile photo and 1600 px for the cover. The API does not crop, the app shows the middle of the photo.
+- Order of the checks: no token (401), then 415, no file and more than 10 MB, then the account (401, 403), then the
+  content of the file.
+- The account is checked again, with the user row locked, when the link is saved. If that fails, the new file is deleted.
+  Removing a photo and deleting the account lock the same row.
+- The old file is deleted after the new link is saved. `DELETE` without a photo is also 200.
+
+Errors of `PUT`, next to the ones of every profile endpoint. `DELETE` has no other errors.
+
+| `code` | Status | When |
+|---|---|---|
+| VALIDATION_FAILED | 400 | No file or a broken image. |
+| PHOTO_TYPE_INVALID | 400 | The file is not a JPEG or PNG. |
+| PHOTO_TOO_LARGE | 413 | More than 10 MB or 25 million pixels. |
+| UNSUPPORTED_MEDIA_TYPE | 415 | The body of the upload is not `multipart/form-data`. |
+
+`GET /api/auth/photos/{uuid}.jpg` is the photo itself, `image/jpeg`. It works like `GET /api/listings/photos/{uuid}.jpg`:
+public, a token is ignored, kept for one day, and an unknown or wrong name gives 404 `PHOTO_NOT_FOUND`.
+
+- As with listing photos, the random name is the only protection. The photo of a suspended user can still be opened.
+- After a photo is replaced or removed, or the account is deleted, a phone or browser can show its own copy for up to one day.
+- A file that could not be deleted is only written to the log. **Required before real launch:** a job that removes files
+  without a link.
 
 #### DELETE /api/auth/me
 
@@ -705,7 +741,8 @@ Deletes the account for good. The user types the password again:
 
 What happens, all in one transaction:
 
-- The status becomes DELETED. The name, email, phone, photo, location, bio and password are wiped, the `id` stays.
+- The status becomes DELETED. The name, email, phone, profile photo, cover, location, bio and password are wiped, the `id` stays.
+  The two photo files are deleted after the transaction.
 - The email codes are deleted and all refresh tokens are revoked (`refresh_tokens.revoked_at`).
 - One row in `audit_logs`: `DELETE_ACCOUNT`, with the user as `admin_id` and as target, no personal data in it.
 
